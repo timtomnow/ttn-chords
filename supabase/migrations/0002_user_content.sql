@@ -1,5 +1,5 @@
 -- Phase 2 — User-authored content: songs, setlists, song_notes.
--- Run in the DEV Supabase project's SQL editor after 0001.
+-- Run in the Supabase project's (`ttn-chords`) SQL editor after 0001.
 --
 -- Design notes (reconciles the schema file with the app's actual data model):
 --  * SONGS are stored as a JSONB aggregate: the full app Song object lives in

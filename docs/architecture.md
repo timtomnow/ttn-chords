@@ -1,0 +1,210 @@
+# TTN Chords — Architecture & Design Decisions
+
+The lasting design record: what the app is, why the stack is what it is, the
+data model's invariants, and how the major subsystems are built. For the code
+map and day-to-day conventions see [CLAUDE.md](../CLAUDE.md); for the cloud data
+model + RLS see [supabase-schema.md](supabase-schema.md); for deploying and
+configuring the backend see [operations.md](operations.md).
+
+---
+
+## 1. Product pillars
+
+1. **Songs first.** Fast CRUD, fast bulk entry, clean reading view.
+2. **Accurate music.** ChordPro-compatible model with **beat-accurate timing**
+   (down to 1/16 and finer) as a first-class, optional layer.
+3. **Playable.** Clickable chord names → chord charts for the user's instrument
+   (guitar, ukulele, bass, piano to start; user-extensible).
+4. **Printable.** A report generator that lays out songs, charts, logos/images
+   and rhythm patterns across **multiple pages**, exported to PDF.
+5. **Cloud-backed.** Supabase is the source of truth (auth, user content, paid
+   song bundles); Square handles payments. The app started local-first
+   (IndexedDB + JSON/ttn-backup) and was migrated; Dexie remains only as a local
+   cache.
+
+---
+
+## 2. Stack & key decisions
+
+| Concern        | Choice                                  | Notes |
+| -------------- | --------------------------------------- | ----- |
+| Build/UI       | Vite + React 18 + TypeScript (strict)   | Mirrors ttn-list. |
+| Styling        | Tailwind, mobile-first, `darkMode:class`| One responsive layout; light/dark from day one. |
+| Theming        | CSS-variable **accent** token           | User-selectable accent (Settings); `accent` + `accent.fg` re-theme the app. See `src/lib/accent.ts`. |
+| Routing        | react-router-dom v6                      | `BASE_URL` basename for GitHub Pages. |
+| Backend/auth   | **Supabase** (`@supabase/supabase-js`)  | Single source of truth — Postgres + Row-Level Security + Auth + Edge Functions. Browser uses the ANON key only; privileged writes run in Edge Functions with the service-role key (Edge-secret-only). **One project (`ttn-chords`)** for both local dev and the deployed build. See [supabase-schema.md](supabase-schema.md). |
+| Payments       | **Square** (hosted checkout)            | Dynamic per-user checkout links minted by the `create-checkout` Edge Function; `square-webhook` grants the entitlement. CAD. See [operations.md](operations.md). |
+| Persistence    | Dexie (IndexedDB)                        | Reactive reads via `dexie-react-hooks`. **An optional local cache only** — all writes go to the cloud; no two-way sync. |
+| Reorder/DnD    | @dnd-kit                                 | Sections, setlist entries, report blocks, arrangements. |
+| PWA            | vite-plugin-pwa                          | Installable; update prompt (see CLAUDE.md). |
+| Backup         | ttn-backup adapter                       | `appId: 'ttn-chords'`. The export UI was retired (it only snapshotted the local cache); the adapter contract stays intact. |
+| Icons          | lucide-react                            | |
+| ChordPro       | Custom parser/serializer (our model)    | No heavyweight dep; we need the beat-timing extension. |
+| Chord charts   | Custom SVG renderer + bundled library   | Tuning-driven so new instruments need no code. |
+| PDF engine     | **Browser print-to-PDF** (CSS `@page`)  | Zero deps; renders our React SVG chord/rhythm charts faithfully (a PDF library would mean redrawing every chart). The print view injects a per-template `@page` size + margin rule. Caveat: no CSS margin-box page counters in browsers, so `{page}`/`{pages}` resolve to **explicit-page** numbers (see §5.3). |
+| Report drag/resize | **react-rnd** (floating blocks)     | Draggable + resizable boxes with a `scale` prop that fixes the cursor/zoom mismatch. Replaced hand-rolled pointer dragging (which selected text and lagged). Flow-block reordering still uses @dnd-kit. |
+| In-app help    | **react-markdown** + **remark-gfm** + **@tailwindcss/typography** | Renders `src/content/help/*.md`, inlined at build via `import.meta.glob`. 3 deps vs. hand-rolling a Markdown renderer — chosen for GFM correctness and consistency with other TTN apps. |
+
+> **No new top-level deps** without adding a row here and noting the tradeoff.
+
+---
+
+## 3. Data model
+
+Source of truth: [`src/types.ts`](../src/types.ts). Local tables:
+[`src/db/schema.ts`](../src/db/schema.ts). Cloud tables:
+[supabase-schema.md](supabase-schema.md) (songs/setlists are stored as a JSON
+`content` aggregate, so new optional song fields need no SQL migration).
+
+```
+Song ── difficulties[] (SongDifficulty: level 1–5 + sections[] pool + arrangement[])
+        └ sections[] ── lines[] ── events[] (ChordEvent: chord + charIndex + optional beat)
+Setlist ── entries[] (songId + difficultyId? + per-performance transpose/capo/notes)
+RhythmPattern (reusable strum grid; attached to sections) · RhythmSymbol (user strokes)
+Instrument / ChordDefinition (user-defined only; bundled ones are static data)
+ReportTemplate ── pages[] ── blocks[]
+Photo (Blob) · AppSettings (singleton)
+```
+
+### Timing model (the important bit)
+- A `ChordEvent` carries an optional **`beat: { n, d }`** — an *exact rational*
+  number of quarter-note beats from the start of its section. Rational, not
+  float, so 1/16s, triplets and dotted values are exact and round-trip.
+- This is **forward-compatible with full notation**: a position-only event
+  becomes a full note later by adding an optional `duration` (+ rests, ties).
+  Nothing stored has to change meaning — additive only. `RhythmPattern` can grow
+  to per-string notation the same way. **This door is intentionally left open.**
+
+### ChordPro beat syntax
+Our one extension to ChordPro is an optional `@beat` suffix inside a chord
+bracket — an exact onset in **quarter-note beats from the start of the section**:
+
+- `[G@2]` — integer beat.
+- `[C@1.5]` — decimal; snapped to an exact rational (1/16 + triplet denominators).
+- `[Am@3/2]` — explicit fraction.
+- `[@2]` — empty chord = a rhythm-only onset (a strum/hit, no chord change).
+
+The display anchor (`charIndex`) and the metric onset (`beat`) are independent.
+Standard ChordPro without `@` parses exactly as before.
+
+### Difficulty variants
+A Song holds `difficulties: SongDifficulty[]` (always ≥1), each a level-1–5
+variant with its **own** sections and beat timing. Resolve with `lib/song.ts`
+`sectionsOf()` / `getDifficulty()`. Pre-v3 songs migrated their flat `sections`
+into one level-3 default variant (Dexie v3).
+
+### Arrangements (sections are a pool)
+`SongDifficulty.sections` is a POOL of unique parts; `arrangement[]` is the play
+order and *references* parts by id, so a chorus is authored and beat-tagged once
+and played many times (per-occurrence `repeat` / `transpose` / `notes`).
+**Absent or empty means "pool order, once each"** — so older songs need no
+migration. Resolve with `arrangementOf()` / `slotsOf()`. Two indices:
+`sectionIndex` (pool — what `lib/beatEdit` writes to, so editing one occurrence
+retimes all) and `slotIndex` (performance order — the index into
+`Timeline.sections`). `TimelineItem.id` repeats across occurrences; key React off
+`TimelineItem.key`. `pruneArrangement` on save guarantees no dangling ids.
+
+### Chord grids
+`Section.grid?: string` is a bar-grid authoring source
+(`| G | C | Am  D | G . . C |`, `|: G | C :| x4`, `%` repeats a bar,
+`-`/`.`/`/`/`_` hold slots). A bar's tokens split it into equal slots. It
+compiles (`lib/chordGrid.ts`) to ordinary beat-only `ChordEvent`s with
+**deterministic** ids (`<sectionId>:g:<bar>:<slot>`) so autosave doesn't churn
+identity. The compiled events stay canonical; the grid is a source you recompile
+from (like `Song.source`). `eventsToGrid` is approximate (can't recover `%` or
+repeat brackets).
+
+### Bundled vs. user data
+- Common chord charts and default instruments ship as **static data** in
+  `src/lib/chords/`; the `instruments` / `chordDefinitions` tables hold only
+  user-created or overridden entries.
+- **Starter library bundles** (`src/lib/library/`) are opt-in: syncing imports a
+  bundle's songs as real rows. Conflicts (same title + artist) prompt overwrite
+  vs. `_N` duplicate (`planBundleImport`, unit-tested).
+- **Paid bundles** are a separate, cloud-side concept (Supabase `bundles` +
+  entitlements) — see [supabase-schema.md](supabase-schema.md).
+
+---
+
+## 4. Auto-spacing
+`lib/spacing.ts` derives the timing layer from the text instead of tapping it
+in. Modes: `fixed` (N beats per chord), `line` (default — every lyric line
+restarts on a downbeat) and `proportional` (onsets follow each chord's
+`charIndex` within the line's bar span). `skipTimedSections` leaves hand-tagged
+parts alone; `clearAllBeats` is the undo. Surfaced by `SpacingPanel` in the
+editor and the tag-beats review toolbar.
+
+---
+
+## 5. Subsystems
+
+### 5.1 Performance views (pluggable)
+`src/lib/performance/` is a registry of self-registering view modules;
+`PerformShell` owns all chrome (view switcher, transpose/zoom, metronome, wake
+lock, setlist prev/next). A new reading view = a component implementing
+`PerformanceViewProps` + `registerView()` — **zero shell changes**. Each view
+declares `ViewCapabilities` so the shell shows only relevant controls (e.g.
+`beatClock` hides px/sec auto-scroll for views driven by the transport).
+
+The shell owns one metronome and passes a `Transport` (`getPosition` read off
+the audio clock, tempo, time signature) to views. `lib/timeline.ts`
+`buildTimeline()` flattens per-section beats into one absolute timeline
+(effective tempo/time-signature per section, whole-bar rounding, arrangement
+slots end-to-end). The **Highway** view scrolls locked to that transport;
+**Tag beats** converts taps to section-relative beats snapped to 1/16.
+
+### 5.2 Rhythm patterns
+A **custom model**: strum direction (down/up/mute/accent) has no standard in
+ChordPro or other lightweight formats (ChordPro's `{sog}` grid carries
+bars/beats/chords but no strum direction). `RhythmPattern` is a fixed grid
+(`steps.length === beats * stepsPerBeat`) kept a strict subset of future
+per-string notation. A `StrumStep` may carry a `customId` referencing a user
+`RhythmSymbol`; a deleted symbol renders a placeholder.
+
+### 5.3 Report generator (PDF, multi-page)
+- **Block registry** (`src/lib/report/`): each block type self-registers a
+  descriptor (`type`, label, icon, `defaultPlacement`, `defaultConfig`, `Render`,
+  optional `Editor`). Adding a block = one module in `blocks/` + an entry in
+  `blocks/index.ts`. Built-ins: song, text, chordChart, rhythm, image, spacer.
+- **Two-tier placement**: `flow` blocks stack in the page column and reflow
+  (one "Size" scale slider); `floating` blocks are dragged/resized with react-rnd,
+  with x/y/w/h as **percentages of the content box** so they stay anchored when
+  flow content spills.
+- **Pages + pagination**: explicit pages; `useBlockHeights` measures flow blocks
+  and the pure `paginate()` packs whole blocks onto physical sheets (never
+  splitting one — matches print's `break-inside: avoid`). A block taller than a
+  sheet offers **Sever to new page** (a song splits at the last section that
+  fits). A shared `PageFrame` renders editor and print so geometry can't drift.
+- **Geometry**: Letter/A4/Legal × portrait/landscape at 96dpi; editor = sheet 1:1.
+- **Header/footer**: per-template left/center/right bands with
+  `{page} {pages} {title} {date}` tokens + first-page-different. Rendered as
+  in-flow bands (no browser support for margin-box counters), so **`{page}` is
+  the explicit-page index**, not the physical sheet — the "spill caveat".
+- **Live song references**: a song block stores `songId` + view options; a
+  deleted song degrades to a placeholder.
+- **Print view** (`/reports/:id/print`) is a top-level route outside the app
+  shell that injects the `@page` rule and calls `window.print()`.
+
+---
+
+## 6. Backlog / parking lot
+- **Import from a song URL** (e.g. Ultimate Guitar): CORS blocks direct fetches.
+  Options: paste-the-page parser; optional user CORS proxy; site extractors behind
+  a normalizer that outputs our ChordPro model. Imports are drafts.
+- **Bulk song entry**: paste many songs (multi-song ChordPro / delimited batch) →
+  preview → bulk create.
+- **Branding & polish**: real icons + the PNG sizes the manifest lists, a11y, perf.
+- **Public notes**: `is_public` sharing should be teacher/admin-only (see
+  `src/pages/songs/SongNotes.tsx`).
+- **Report polish**: per-physical-sheet headers/footers would need a paged-media
+  polyfill (e.g. paged.js); manual page breaks inside a flow.
+- **Reuse the report block registry** for a customizable on-screen song layout
+  (deliberately not coupled yet).
+- **More performance views**: fixed-line teleprompter, two-column.
+- **ChordPro grid round-trip**: parse `{sog}`…`{eog}` on import and emit on export.
+- **Lower-effort beat tagging**: tap line-starts only, correction mode,
+  loop-and-listen, copy timing between parts/variants, groove stamps.
+- **Social sign-in** (Google/Apple): test same-email account linking first.
+- **Emailed receipts** (in-app inbox exists; Resend would send them).
+- Audio playback / click track off the timing layer; computed guitar/uke chord
+  shapes when no diagram exists.

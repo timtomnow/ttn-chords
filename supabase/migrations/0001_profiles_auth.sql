@@ -1,6 +1,6 @@
 -- Phase 1 — Auth + profiles.
--- Run this in the DEV Supabase project's SQL editor before testing Phase 1.
--- It is the profiles-related subset of ttn-chords-supabase-schema.md; later
+-- Run this in the Supabase project's (`ttn-chords`) SQL editor before testing Phase 1.
+-- It is the profiles-related subset of docs/supabase-schema.md; later
 -- phases add the remaining tables. Safe to re-run (idempotent where practical).
 
 -- ── Profiles: one row per auth user ──

@@ -1,5 +1,5 @@
 -- Phase 5 — Purchases (audit log of confirmed Square payments).
--- Run in the DEV Supabase project's SQL editor after 0001–0004 (independent of
+-- Run in the Supabase project's (`ttn-chords`) SQL editor after 0001–0004 (independent of
 -- 0006; either order is fine).
 --
 -- Rows are written ONLY by the square-webhook Edge Function (service role) after

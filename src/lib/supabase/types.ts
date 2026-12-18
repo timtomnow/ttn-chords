@@ -1,6 +1,6 @@
 // Hand-written Postgres schema types for the typed Supabase client. We extend
 // this table-by-table as each phase lands its tables (matching
-// ttn-chords-supabase-schema.md). Keeping it hand-written (rather than generated)
+// docs/supabase-schema.md). Keeping it hand-written (rather than generated)
 // avoids a codegen step; the trade-off is we update it when the schema changes.
 
 export type Role = 'user' | 'admin';

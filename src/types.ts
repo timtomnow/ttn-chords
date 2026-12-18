@@ -1,6 +1,6 @@
 // TTN Chords — single source of truth for all stored entity shapes.
 //
-// Design goals that shaped this model (see plan.md for the full rationale):
+// Design goals that shaped this model (see docs/architecture.md for the full rationale):
 //   1. ChordPro-compatible. A song is a list of sections; each section is a
 //      list of lines; chords are *events* anchored to lyrics. We can import
 //      from and export to ChordPro losslessly.
@@ -346,7 +346,7 @@ export type ReportBlockType =
   | 'spacer';
 
 /**
- * Where a block sits on its page — the two-tier model (see plan.md §Phase 8):
+ * Where a block sits on its page — the two-tier model (see docs/architecture.md §5.3):
  *   - `flow`: stacks in the page's vertical column (array order = stacking
  *     order) and reflows; long flow content spills onto a continuation sheet.
  *   - `floating`: free placement. `x`/`y`/`w`/`h` are PERCENTAGES of the page's
@@ -360,7 +360,7 @@ export type BlockPlacement =
 /**
  * A report = an arrangement of songs, chord charts, images/logos, rhythm
  * patterns and text laid out across one or more pages. Multi-page layout is a
- * hard requirement (see plan.md), so the model is page-oriented. `config` is
+ * hard requirement (see docs/architecture.md), so the model is page-oriented. `config` is
  * intentionally loose — each block module owns and validates its own shape, so
  * new block types never touch this file beyond the union above.
  */

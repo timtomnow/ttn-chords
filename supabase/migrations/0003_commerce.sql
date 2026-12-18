@@ -1,5 +1,5 @@
 -- Phase 3 — Commerce read side: bundles, entitlements, and the paid-content gate.
--- Run in the DEV Supabase project's SQL editor after 0001 and 0002.
+-- Run in the Supabase project's (`ttn-chords`) SQL editor after 0001 and 0002.
 --
 -- This phase is READ-ONLY commerce: list active bundles (storefront), gate songs
 -- by entitlement, and show a user the bundles they own. Creating entitlements

@@ -3,7 +3,7 @@
 // resolution in a /4 meter. Pure + tested; the editor and renderer build on it.
 //
 // This is a CUSTOM model — strum direction (down/up/mute/accent) has no
-// standard in ChordPro or other lightweight formats (see plan.md §Phase 7). It
+// standard in ChordPro or other lightweight formats (see docs/architecture.md §5.2). It
 // is deliberately a strict subset of a future per-string notation layer: a
 // StrumStep can later carry per-string actions without changing existing data.
 

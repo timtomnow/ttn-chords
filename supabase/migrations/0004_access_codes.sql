@@ -1,5 +1,5 @@
 -- Phase 4 — Access codes (redeemable for a bundle entitlement).
--- Run in the DEV Supabase project's SQL editor after 0001–0003.
+-- Run in the Supabase project's (`ttn-chords`) SQL editor after 0001–0003.
 --
 -- Normal users get NO policy on this table => deny all: they can't list or read
 -- codes. Redemption runs server-side in the `redeem-code` Edge Function (service

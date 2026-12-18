@@ -2,20 +2,48 @@
 
 Notes for future Claude (or human) sessions working on this project.
 
-> 🚧 **Cloud refactor in progress.** The app is mid-migration from local-first to
-> a Supabase backend. **Phases 1–4 are done** (auth, user data, commerce read
-> side, admin + access codes). The next step is **Phase 5 (Square payments)** then
-> production launch — see **[RESUME-HERE.md](RESUME-HERE.md)** for the status,
-> the Phase 5 prompt, and the deployment steps. Read it before doing backend work.
+> ☁️ **Supabase backend.** The app has migrated from local-first to a Supabase
+> backend (auth, user data, commerce, admin + access codes, Square payments,
+> inbox). It is in **beta with no real-world users**.
+
+## Docs (in `docs/`, kept current)
+- [docs/architecture.md](docs/architecture.md) — product pillars, stack
+  decisions (the deps table), data-model invariants, subsystem design, backlog.
+- [docs/supabase-schema.md](docs/supabase-schema.md) — cloud tables + RLS.
+- [docs/operations.md](docs/operations.md) — env config, migrations, Edge
+  Functions, Square, testing checklist. **Read before backend work.**
+
+Update the relevant doc when a change alters what it describes. There is no
+phase plan or status log any more — git history is the record of what was done.
+
+## Supabase: ONE project only (read before any backend work)
+- There is a **single** Supabase project: **`ttn-chords`** (the production one).
+  Local `npm run dev` (via `.env.local`) and the deployed GitHub Pages build (via
+  repo secrets) **both talk to it**.
+- The old **`ttn-chords-dev`** project (ref `enhehzknoomaozsoelxc`) has been
+  **deleted**. Never point at it, test against it, or tell the user to run SQL /
+  deploy Edge Functions there. Git history that says
+  "dev project" is historical — read them as `ttn-chords` now.
+- Because local testing hits the live database:
+  - New migrations go in `supabase/migrations/` (next number), must be
+    **additive and idempotent** (`if not exists`, `create or replace`), and are
+    run by the user in the `ttn-chords` SQL editor. Never write a migration that
+    drops/truncates user data without flagging it loudly first.
+  - Edge Functions are deployed to `ttn-chords` (Dashboard paste is the path that
+    works; keep Verify JWT OFF for `square-webhook` only).
+  - Test with throwaway test accounts; don't bulk-delete or rewrite rows to
+    "reset" state.
+  - Square: prefer sandbox secrets while testing payment changes; confirm with the
+    user which mode (`SQUARE_ENVIRONMENT`) the project is currently in before
+    suggesting a test purchase.
 
 ## What this is
-**TTN Chords** — a local-first PWA for a music teacher running **group
+**TTN Chords** — a Supabase-backed PWA for a music teacher running **group
 song-playing**. Author songs (lyrics + chords + rhythms), show clickable chord
 charts for the player's instrument, group songs into setlists, and generate
 printable multi-page PDF songbooks. Sibling to **ttn-list**; same stack,
-conventions, and **ttn-backup** integration. See [plan.md](plan.md) for the
-full spec and the phased build plan — **read it first**; it says which phases
-are done and what each remaining phase is.
+conventions, and **ttn-backup** integration. See
+[docs/architecture.md](docs/architecture.md) for the design rationale.
 
 ## Session rule that matters
 - **Claude makes no git commits on this project.** When a task is done, write a
@@ -79,7 +107,7 @@ src/
 ```
 
 ## Data model (summary)
-Full detail in `src/types.ts` and plan.md §3.
+Full detail in `src/types.ts` and docs/architecture.md §3.
 - **Song** → `difficulties[]` (each `SongDifficulty`: level 1–5 + its own
   `sections[]`) → `lines[]` → `events[]`. A `ChordEvent` has a chord symbol, an
   optional `charIndex` (ChordPro display anchor) and an optional **`beat: {n,d}`**
@@ -107,7 +135,7 @@ Full detail in `src/types.ts` and plan.md §3.
 - **Setlist** → `entries[]` with per-performance `difficultyId?`/`transpose`/
   `capo`/`notes`.
 - **Starter library** — static `SongBundle`s in `src/lib/library/`; opt-in sync
-  imports them as real `songs` rows (admin-independent). See plan.md §3 + Phase 13.
+  imports them as real `songs` rows (admin-independent). See docs/architecture.md §3.
 - **RhythmPattern** — reusable strum grid, attachable to sections.
 - **Instrument** / **ChordDefinition** — these tables hold **user-defined**
   entries only; the common chords + default instruments ship as static data in
@@ -123,7 +151,7 @@ Full detail in `src/types.ts` and plan.md §3.
 - **Photos** are `Blob` in IndexedDB; base64 only on JSON export/import.
 - **Tailwind classes only**; `style={{}}` only for genuinely dynamic values.
 - **One responsive layout** for mobile + desktop — never two parallel UIs.
-- **No new top-level deps** without updating plan.md §2 and explaining the
+- **No new top-level deps** without updating docs/architecture.md §2 and explaining the
   tradeoff.
 - **Bump the Dexie version** in `schema.ts` + add a migration on any stored-shape
   change. Non-indexed fields can be added freely; new indexes/renames need a bump.

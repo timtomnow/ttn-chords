@@ -20,7 +20,7 @@ export const isSupabaseConfigured = Boolean(url && anonKey);
 if (!isSupabaseConfigured) {
   console.error(
     '[supabase] Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. ' +
-      'Copy .env.example to .env.local and fill in your dev project values.',
+      'Copy .env.example to .env.local and fill in the Supabase project values.',
   );
 }
 

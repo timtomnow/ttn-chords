@@ -3,7 +3,7 @@
 // row (which carries the 'user' | 'admin' role), and the auth actions.
 //
 // The profile row is created server-side by the handle_new_user() trigger on
-// signup (see ttn-chords-supabase-schema.md), so the client never inserts it.
+// signup (see docs/supabase-schema.md), so the client never inserts it.
 
 import {
   createContext,

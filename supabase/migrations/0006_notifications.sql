@@ -1,5 +1,5 @@
 -- Chunk 1 (pre-Phase-5) — In-app notifications + marketing consent.
--- Run in the DEV Supabase project's SQL editor after 0001–0004 (0005 may come
+-- Run in the Supabase project's (`ttn-chords`) SQL editor after 0001–0004 (0005 may come
 -- before or after; they're independent).
 --
 -- Notifications are an in-app inbox. Rows are created by privileged paths only:

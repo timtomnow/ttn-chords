@@ -1,6 +1,6 @@
 // Header/footer token expansion. A band slot like "Page {page} of {pages}" is
 // expanded against the per-render context. Page numbers refer to EXPLICIT pages
-// in the template (1-based) — see the spill caveat in plan.md §Phase 8.
+// in the template (1-based) — see the spill caveat in docs/architecture.md §5.3.
 
 import type { ReportBand, ReportChrome } from '@/types';
 

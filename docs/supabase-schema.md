@@ -31,12 +31,14 @@ IndexedDB, if used at all, is only a local cache. Frontend hosted on GitHub Page
    That key never appears in the repo or the browser — only in Supabase function
    secrets. Users therefore *cannot* grant themselves bundles or read raw codes.
 
-**Dev vs prod:** run two separate Supabase projects (e.g. `ttn-chords-dev`,
-`ttn-chords-prod`), each with its own URL + keys. The frontend reads which to use
-from an env var (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). `npm run dev`
-points at dev (seeded with fake data); the deployed build points at prod. Never
-commit either project's keys — keep them in git-ignored `.env` files and in your
-deploy's secret settings.
+**One project:** there is a single Supabase project (`ttn-chords`). The
+frontend reads it from env vars (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`);
+both `npm run dev` (via `.env.local`) and the deployed build (via GitHub repo
+secrets) use the same project. A separate `ttn-chords-dev` project existed during
+the build-out but was deleted (2026-12) — the app is in beta with no real users,
+so dev/prod separation isn't worth the overhead. If that changes, reintroduce a
+second project rather than testing destructive changes against live data. Never
+commit keys — keep them in the git-ignored `.env.local` and in the deploy's secrets.
 
 ---
 
