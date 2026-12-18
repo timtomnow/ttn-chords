@@ -1,16 +1,18 @@
 // Personal songs, backed by Supabase. The full app Song aggregate is stored in
 // the `content` jsonb column (id + title mirrored to columns). These functions
 // preserve the exact signatures of the former Dexie repo so consuming
-// components didn't have to change.
+// components didn't have to change. In guest mode (src/lib/guest.ts) the same
+// functions read/write the local Dexie `songs` table instead.
 
 import { useMemo } from 'react';
 import { supabase } from '@/lib/supabase/client';
+import { db } from '@/db/schema';
 import { newId } from '@/lib/id';
 import { makeDifficulty } from '@/lib/song';
 import type { Section, Song } from '@/types';
 import type { Database, Json } from '@/lib/supabase/types';
 import { CloudList, useCloudList } from './reactive';
-import { requireUserId, getUserId } from './auth';
+import { getUserId, getOwner, requireOwner } from './auth';
 
 const now = () => Date.now();
 type SongRow = Pick<Database['public']['Tables']['songs']['Row'], 'id' | 'title' | 'content'>;
@@ -21,16 +23,21 @@ function rowToSong(row: SongRow): Song {
 }
 
 async function fetchSongs(): Promise<Song[]> {
-  // Filter to the signed-in user's own songs explicitly: admins can read all
-  // songs via RLS, but the personal library should only show theirs.
-  const uid = await getUserId();
-  if (!uid) return [];
-  const { data, error } = await supabase
-    .from('songs')
-    .select('id, title, content')
-    .eq('owner_id', uid);
-  if (error) throw error;
-  const songs = (data ?? []).map(rowToSong);
+  const owner = await getOwner();
+  if (!owner) return [];
+  let songs: Song[];
+  if (owner.kind === 'local') {
+    songs = await db.songs.toArray();
+  } else {
+    // Filter to the signed-in user's own songs explicitly: admins can read all
+    // songs via RLS, but the personal library should only show theirs.
+    const { data, error } = await supabase
+      .from('songs')
+      .select('id, title, content')
+      .eq('owner_id', owner.uid);
+    if (error) throw error;
+    songs = (data ?? []).map(rowToSong);
+  }
   songs.sort((a, b) => a.order - b.order);
   return songs;
 }
@@ -100,6 +107,8 @@ export function useIsOwnedSong(id: string | undefined): boolean {
 
 
 async function getSongById(id: string): Promise<Song | null> {
+  const owner = await requireOwner();
+  if (owner.kind === 'local') return (await db.songs.get(id)) ?? null;
   const { data, error } = await supabase
     .from('songs')
     .select('id, title, content')
@@ -111,10 +120,14 @@ async function getSongById(id: string): Promise<Song | null> {
 
 /** Insert (or replace by id) a fully-formed Song aggregate owned by the user. */
 export async function upsertSong(song: Song): Promise<void> {
-  const owner_id = await requireUserId();
+  const owner = await requireOwner();
+  if (owner.kind === 'local') {
+    await db.songs.put(song);
+    return;
+  }
   const { error } = await supabase.from('songs').upsert({
     id: song.id,
-    owner_id,
+    owner_id: owner.uid,
     title: song.title,
     content: song as unknown as Json,
   });
@@ -157,6 +170,11 @@ async function patchSong(id: string, mutate: (s: Song) => Song): Promise<void> {
   const current = await getSongById(id);
   if (!current) return;
   const next = mutate(current);
+  if ((await requireOwner()).kind === 'local') {
+    await db.songs.put(next);
+    await songsList.refresh();
+    return;
+  }
   const { error } = await supabase
     .from('songs')
     .update({ title: next.title, content: next as unknown as Json })
@@ -195,6 +213,11 @@ export async function updateDifficultySections(
 }
 
 export async function deleteSong(id: string): Promise<void> {
+  if ((await requireOwner()).kind === 'local') {
+    await db.songs.delete(id);
+    await songsList.refresh();
+    return;
+  }
   const { error } = await supabase.from('songs').delete().eq('id', id);
   if (error) throw error;
   await songsList.refresh();

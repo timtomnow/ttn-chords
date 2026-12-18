@@ -2,12 +2,12 @@
 // sync one into their library. When a sync would collide with songs they
 // already have (same title + artist), a modal lets them choose per song —
 // overwrite the existing one or import as a `_N` duplicate — with an
-// apply-to-all shortcut. Sync is available to every user (not admin-gated).
+// apply-to-all shortcut. Sync is available to every user (no songwriter mode needed).
 
 import { useState } from 'react';
 import { Library, Download, FileDown } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
-import { importBundle, useAdminMode, useSongs, type BundleImportSummary } from '@/db/repo';
+import { importBundle, useSongwriterMode, useSongs, type BundleImportSummary } from '@/db/repo';
 import { listBundles, type SongBundle } from '@/lib/library';
 import { planBundleImport, type ConflictResolution, type ImportPlanItem } from '@/lib/library/import';
 import type { Song } from '@/types';
@@ -46,10 +46,10 @@ function downloadText(filename: string, text: string): void {
 export function BundleSettings() {
   const bundles = listBundles();
   const songs = useSongs();
-  const admin = useAdminMode();
+  const songwriter = useSongwriterMode();
   // Authoring is dev-only: bundles are static code, so this just exports a module
   // to commit — it can't change the live hosted build.
-  const showAuthoring = import.meta.env.DEV && admin;
+  const showAuthoring = import.meta.env.DEV && songwriter;
 
   const [active, setActive] = useState<SongBundle | null>(null);
   const [plan, setPlan] = useState<ImportPlanItem[]>([]);

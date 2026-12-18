@@ -34,7 +34,8 @@ configuring the backend see [operations.md](operations.md).
 | Routing        | react-router-dom v6                      | `BASE_URL` basename for GitHub Pages. |
 | Backend/auth   | **Supabase** (`@supabase/supabase-js`)  | Single source of truth — Postgres + Row-Level Security + Auth + Edge Functions. Browser uses the ANON key only; privileged writes run in Edge Functions with the service-role key (Edge-secret-only). **One project (`ttn-chords`)** for both local dev and the deployed build. See [supabase-schema.md](supabase-schema.md). |
 | Payments       | **Square** (hosted checkout)            | Dynamic per-user checkout links minted by the `create-checkout` Edge Function; `square-webhook` grants the entitlement. CAD. See [operations.md](operations.md). |
-| Persistence    | Dexie (IndexedDB)                        | Reactive reads via `dexie-react-hooks`. **An optional local cache only** — all writes go to the cloud; no two-way sync. |
+| Persistence    | Dexie (IndexedDB)                        | Holds device-only data (rhythms, reports, instruments, chord sounds, settings) and, in **guest mode**, the guest's songs + setlists. Signed-in users' songs/setlists go to the cloud; no two-way sync. |
+| Guest mode     | `src/lib/guest.ts` flag (localStorage)   | "Continue as guest" on the sign-in screen: no account, songs/setlists in the local Dexie tables. `src/db/cloud/songs.ts` / `setlists.ts` branch on `getOwner()` (a session always wins). Creating an account + Settings → "Import my local data" copies them up. Guests get no song notes, store, inbox or admin features. |
 | Reorder/DnD    | @dnd-kit                                 | Sections, setlist entries, report blocks, arrangements. |
 | PWA            | vite-plugin-pwa                          | Installable; update prompt (see CLAUDE.md). |
 | Backup         | ttn-backup adapter                       | `appId: 'ttn-chords'`. The export UI was retired (it only snapshotted the local cache); the adapter contract stays intact. |
@@ -194,6 +195,9 @@ per-string notation. A `StrumStep` may carry a `customId` referencing a user
 - **Bulk song entry**: paste many songs (multi-song ChordPro / delimited batch) →
   preview → bulk create.
 - **Branding & polish**: real icons + the PNG sizes the manifest lists, a11y, perf.
+- **Admin-only for now** (beta, hidden from the nav and route-guarded by
+  `RequireAdmin`): Reports, Store, Inbox. Re-open by dropping `adminOnly` in
+  `src/components/layout/nav.ts` and the guard in `App.tsx`.
 - **Public notes**: `is_public` sharing should be teacher/admin-only (see
   `src/pages/songs/SongNotes.tsx`).
 - **Report polish**: per-physical-sheet headers/footers would need a paged-media

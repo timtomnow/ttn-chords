@@ -17,6 +17,7 @@ import { BundleDetail } from '@/pages/store/BundleDetail';
 import { ThemeProvider } from './theme';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { RequireAuth } from '@/auth/RequireAuth';
+import { RequireAdmin } from '@/auth/RequireAdmin';
 import { SupabaseConfigGate } from '@/auth/SupabaseConfigGate';
 import { PwaUpdater } from '@/components/PwaUpdater';
 import { installTtnBackupAdapter } from '@/lib/ttnBackup';
@@ -41,28 +42,33 @@ export function App() {
         <AuthProvider>
           <PwaUpdater />
           <Routes>
-            {/* Public auth screen — no shell, no session required. */}
+            {/* Public auth screen — no shell, no session required. Offers
+                "Continue as guest" as well as sign-in / sign-up. */}
             <Route path="/auth" element={<Auth />} />
-            {/* Public storefront — logged-out visitors can browse active bundles
-                (and nothing else). Song bodies stay gated by entitlement. */}
-            <Route element={<StoreLayout />}>
-              <Route path="/store" element={<Storefront />} />
-              <Route path="/store/:id" element={<BundleDetail />} />
-            </Route>
-            {/* Everything else requires a session. */}
-            <Route element={<RequireAuth />}>
+            {/* Admin-only for now (still beta): the storefront, reports and the
+                inbox. Non-admins and guests are sent back to /songs. */}
+            <Route element={<RequireAdmin />}>
+              <Route element={<StoreLayout />}>
+                <Route path="/store" element={<Storefront />} />
+                <Route path="/store/:id" element={<BundleDetail />} />
+              </Route>
               {/* Print view lives outside the shell (more specific than
                   /reports/*, so it wins) — the printed page is just the report. */}
               <Route path="/reports/:id/print" element={<ReportPrint />} />
+            </Route>
+            {/* Everything else requires a session or guest mode. */}
+            <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
                 <Route index element={<Navigate to="/songs" replace />} />
                 <Route path="/songs/*" element={<Songs />} />
                 <Route path="/setlists/*" element={<Setlists />} />
-                <Route path="/reports/*" element={<Reports />} />
                 <Route path="/tools/*" element={<Tools />} />
+                <Route element={<RequireAdmin />}>
+                  <Route path="/reports/*" element={<Reports />} />
+                  <Route path="/inbox" element={<Inbox />} />
+                </Route>
                 {/* Admin area — RequireAdmin guard lives inside Admin's routes. */}
                 <Route path="/admin/*" element={<Admin />} />
-                <Route path="/inbox" element={<Inbox />} />
                 <Route path="/settings" element={<Settings />} />
                 {/* Help — static paths before the catch-all :slug so they rank first. */}
                 <Route path="/help" element={<HelpIndex />} />

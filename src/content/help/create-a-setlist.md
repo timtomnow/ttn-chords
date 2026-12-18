@@ -11,8 +11,8 @@ original song.
 
 ## Before you start
 
-- Building setlists is an authoring task — turn on
-  [authoring (admin) mode](/help/turn-on-admin-mode) first.
+- Building setlists needs
+  [songwriter mode](/help/turn-on-songwriter-mode) turned on.
 
 ## Steps
 

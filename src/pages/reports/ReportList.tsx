@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import {
   createReportTemplate,
-  useAdminMode,
+  useSongwriterMode,
   useReportTemplates,
   useSetlists,
   useSongs,
@@ -42,7 +42,7 @@ export function ReportList() {
   const songs = useSongs();
   const setlists = useSetlists();
   const navigate = useNavigate();
-  const admin = useAdminMode();
+  const songwriter = useSongwriterMode();
   const [seedOpen, setSeedOpen] = useState<null | 'song' | 'setlist'>(null);
 
   async function newBlank() {
@@ -75,7 +75,7 @@ export function ReportList() {
         title="Reports"
         subtitle="Printable songbooks & handouts"
         actions={
-          admin ? (
+          songwriter ? (
             <div className="flex gap-2">
               <button className="btn-secondary" onClick={() => setSeedOpen('song')}>
                 <Music size={15} /> From song
@@ -97,7 +97,7 @@ export function ReportList() {
           title="No reports yet"
           description="Lay out songs, chord charts, logos, and rhythms across pages, then print to PDF."
           action={
-            admin ? (
+            songwriter ? (
               <button className="btn-primary" onClick={newBlank}>
                 <Plus size={16} /> New report
               </button>

@@ -1,6 +1,6 @@
 ---
 title: Add custom instruments and chord charts
-category: Authoring (admin)
+category: Songwriting
 order: 60
 summary: Add your own instrument tunings and override or create chord diagrams.
 ---
@@ -11,7 +11,7 @@ or chord chart.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 
 ## Steps
 

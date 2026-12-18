@@ -1,6 +1,6 @@
 ---
 title: Tag the beats of a song
-category: Authoring (admin)
+category: Songwriting
 order: 40
 summary: Play along once to place each chord on the beat, then fine-tune on a bar grid — this powers the Highway view.
 ---
@@ -14,7 +14,7 @@ faster and often all you need — this guide is for songs that aren't.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 - If the song has more than one difficulty version, tag each version separately.
 
 ## Steps

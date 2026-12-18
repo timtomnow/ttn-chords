@@ -1,6 +1,7 @@
 // Auth state for the whole app. Mirrors the ThemeProvider pattern: a context +
 // a useAuth() hook. Holds the Supabase session, the signed-in user's profile
 // row (which carries the 'user' | 'admin' role), and the auth actions.
+// Also exposes guest mode (src/lib/guest.ts): no account, data on this device.
 //
 // The profile row is created server-side by the handle_new_user() trigger on
 // signup (see docs/supabase-schema.md), so the client never inserts it.
@@ -12,11 +13,13 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase/client';
 import type { Profile } from '@/lib/supabase/types';
+import { isGuestMode, setGuestMode, subscribeGuestMode } from '@/lib/guest';
 
 export const SOCIAL_AUTH_ENABLED =
   import.meta.env.VITE_ENABLE_SOCIAL_AUTH === 'true';
@@ -34,6 +37,12 @@ type AuthContextValue = {
   user: User | null;
   profile: Profile | null;
   isAdmin: boolean;
+  /** Using the app without an account (no session); data stays on this device. */
+  isGuest: boolean;
+  /** Enter guest mode (from the sign-in screen). */
+  continueAsGuest: () => void;
+  /** Leave guest mode (back to the sign-in screen). Local data is kept. */
+  exitGuest: () => void;
   signUp: (email: string, password: string, displayName?: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithProvider: (provider: SocialProvider) => Promise<AuthResult>;
@@ -80,6 +89,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!active) return;
+      // A real session always replaces guest mode.
+      if (next) setGuestMode(false);
       setSession(next);
       setLoading(false);
     });
@@ -145,6 +156,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }, []);
 
+  const guestFlag = useSyncExternalStore(subscribeGuestMode, isGuestMode, isGuestMode);
+  const continueAsGuest = useCallback(() => setGuestMode(true), []);
+  const exitGuest = useCallback(() => setGuestMode(false), []);
+  const isGuest = guestFlag && !session;
+
   const value = useMemo<AuthContextValue>(
     () => ({
       loading,
@@ -153,12 +169,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       profile,
       isAdmin: profile?.role === 'admin',
+      isGuest,
+      continueAsGuest,
+      exitGuest,
       signUp,
       signIn,
       signInWithProvider,
       signOut,
     }),
-    [loading, profileLoaded, session, profile, signUp, signIn, signInWithProvider, signOut],
+    [
+      loading,
+      profileLoaded,
+      session,
+      profile,
+      isGuest,
+      continueAsGuest,
+      exitGuest,
+      signUp,
+      signIn,
+      signInWithProvider,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

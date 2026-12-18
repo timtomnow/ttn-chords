@@ -2,12 +2,12 @@ import { useNavigate } from 'react-router-dom';
 import { ListMusic, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { createSetlist, useAdminMode, useSetlists } from '@/db/repo';
+import { createSetlist, useSongwriterMode, useSetlists } from '@/db/repo';
 
 export function SetlistList() {
   const setlists = useSetlists();
   const navigate = useNavigate();
-  const admin = useAdminMode();
+  const songwriter = useSongwriterMode();
 
   async function quickAdd() {
     const id = await createSetlist({ name: 'New setlist' });
@@ -20,7 +20,7 @@ export function SetlistList() {
         title="Setlists"
         subtitle="Ordered selections of songs for a class or session"
         actions={
-          admin ? (
+          songwriter ? (
             <button className="btn-primary" onClick={quickAdd}>
               <Plus size={16} /> New
             </button>
@@ -34,7 +34,7 @@ export function SetlistList() {
           title="No setlists yet"
           description="Group songs into an ordered list you can run through in performance mode."
           action={
-            admin ? (
+            songwriter ? (
               <button className="btn-primary" onClick={quickAdd}>
                 <Plus size={16} /> New setlist
               </button>

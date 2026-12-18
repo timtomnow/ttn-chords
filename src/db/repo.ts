@@ -335,10 +335,12 @@ export function useSettings(): AppSettings | undefined {
 }
 
 /**
- * Whether authoring (admin) mode is on. Defaults to false until settings load,
- * so light users never briefly see edit affordances flash in.
+ * Whether songwriter mode is on (create/edit/tag affordances). A per-device
+ * setting, unrelated to the Supabase admin role. Defaults to false until
+ * settings load, so light users never briefly see edit affordances flash in.
+ * Stored as `AppSettings.adminMode` (legacy key, kept for backup compatibility).
  */
-export function useAdminMode(): boolean {
+export function useSongwriterMode(): boolean {
   return useSettings()?.adminMode ?? false;
 }
 

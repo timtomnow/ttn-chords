@@ -1,6 +1,6 @@
 ---
 title: Add difficulty versions of a song
-category: Authoring (admin)
+category: Songwriting
 order: 30
 summary: Give a song easier and harder arrangements that players can switch between.
 ---
@@ -11,7 +11,7 @@ richer Level 3. Players switch between them while reading or performing.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode) and open a song's
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode) and open a song's
   editor (see [Create or import a song](/help/create-a-song)).
 
 ## Steps

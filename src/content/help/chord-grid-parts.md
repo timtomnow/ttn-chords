@@ -1,6 +1,6 @@
 ---
 title: Write a part as a chord grid
-category: Authoring (admin)
+category: Songwriting
 order: 22
 summary: Type a progression bar by bar — an intro, a vamp, or a repeating pattern — and get its beat timing for free.
 ---
@@ -12,7 +12,7 @@ where each chord lands, so a grid part never needs beat tagging.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 - Set the song's **Time** (e.g. `4/4`), since that's what decides how long a bar
   is.
 

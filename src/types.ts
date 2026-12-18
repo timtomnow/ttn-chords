@@ -531,7 +531,9 @@ export type AppSettings = {
   /** Which instrument's charts to show by default. '' = bundled guitar. */
   myInstrumentId: string;
   /**
-   * Admin / authoring mode. When false (default) the app is read + perform
+   * Songwriter mode (UI name; the key keeps its legacy `adminMode` name so stored
+   * settings and backups stay compatible — it is NOT the Supabase admin role).
+   * When false (default) the app is read + perform
    * focused for "light" users and authoring affordances (create/edit/delete/tag,
    * difficulty + library authoring) are hidden; true reveals them for "heavy"
    * users. A stepping stone toward future teacher/student roles. Additive.

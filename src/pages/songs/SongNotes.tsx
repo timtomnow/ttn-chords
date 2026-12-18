@@ -9,15 +9,21 @@ import { deleteNote, saveMyNote, useSongNotes, type SongNote } from '@/db/repo';
 
 export function SongNotes({ songId }: { songId: string }) {
   const { user } = useAuth();
+  // Notes live in Supabase under an account; guests don't get them.
+  if (!user) return null;
+  return <SongNotesForUser songId={songId} userId={user.id} />;
+}
+
+function SongNotesForUser({ songId, userId }: { songId: string; userId: string }) {
   const { notes, reload } = useSongNotes(songId);
 
   const myNote = useMemo<SongNote | undefined>(
-    () => notes?.find((n) => n.user_id === user?.id),
-    [notes, user?.id],
+    () => notes?.find((n) => n.user_id === userId),
+    [notes, userId],
   );
   const otherPublic = useMemo<SongNote[]>(
-    () => (notes ?? []).filter((n) => n.user_id !== user?.id),
-    [notes, user?.id],
+    () => (notes ?? []).filter((n) => n.user_id !== userId),
+    [notes, userId],
   );
 
   const [body, setBody] = useState('');

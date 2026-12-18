@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Check, ChevronRight, CloudUpload } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useAuth } from '@/auth/AuthProvider';
@@ -20,9 +20,10 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
 
 export function Settings() {
   const { pref, setPref } = useTheme();
-  const { user, profile, isAdmin, signOut } = useAuth();
+  const { user, profile, isAdmin, isGuest, exitGuest, signOut } = useAuth();
+  const navigate = useNavigate();
   const settings = useSettings();
-  const adminMode = settings?.adminMode ?? false;
+  const songwriterMode = settings?.adminMode ?? false;
 
   async function chooseAccent(hex: string) {
     applyAccent(hex);
@@ -56,6 +57,27 @@ export function Settings() {
       {/* Account */}
       <section className="space-y-3">
         <h2 className="label">Account</h2>
+        {isGuest ? (
+          <div className="card flex items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium">Guest</div>
+              <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">
+                Your songs and setlists are saved on this device only. To keep them in the
+                cloud, create an account — then Settings → “Import my local data” copies them
+                up.
+              </p>
+            </div>
+            <button
+              className="btn-secondary shrink-0"
+              onClick={() => {
+                exitGuest();
+                navigate('/auth');
+              }}
+            >
+              Sign in
+            </button>
+          </div>
+        ) : (
         <div className="card flex items-center justify-between gap-4 px-4 py-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-medium">
@@ -78,6 +100,7 @@ export function Settings() {
             Sign out
           </button>
         </div>
+        )}
       </section>
 
       {/* Appearance */}
@@ -125,13 +148,13 @@ export function Settings() {
         </div>
       </section>
 
-      {/* Authoring / role */}
+      {/* Songwriter mode (stored as settings.adminMode — legacy key) */}
       <section className="space-y-3">
-        <h2 className="label">Authoring</h2>
+        <h2 className="label">Songwriting</h2>
         <div className="card divide-y divide-ink-200 dark:divide-ink-800">
           <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
             <span>
-              <span className="text-sm font-medium">Admin / authoring mode</span>
+              <span className="text-sm font-medium">Songwriter mode</span>
               <span className="mt-0.5 block text-xs text-ink-500 dark:text-ink-400">
                 Reveals tools to create, edit, tag, and manage the library. Turn off for a
                 read &amp; perform experience.
@@ -139,7 +162,7 @@ export function Settings() {
             </span>
             <input
               type="checkbox"
-              checked={adminMode}
+              checked={songwriterMode}
               onChange={(e) => void saveSettings({ adminMode: e.target.checked })}
               className="h-5 w-5 shrink-0 accent-accent"
             />
@@ -176,22 +199,25 @@ export function Settings() {
       {/* How chords sound when playing along */}
       <ChordSoundSettings />
 
-      {/* Authoring-only library managers */}
-      {adminMode && (
+      {/* Songwriter-mode-only library managers */}
+      {songwriterMode && (
         <>
           <RhythmSymbolSettings />
           <RhythmSettings />
         </>
       )}
 
-      {/* Cloud — one-time migration of pre-cloud local data */}
+      {/* Cloud — copy this device's local (guest / pre-cloud) data up. Signed-in
+          users only; a guest's data is already the local data. */}
+      {!isGuest && (
       <section className="space-y-3">
         <h2 className="label">Cloud data</h2>
         <div className="card space-y-3 p-4">
           <p className="text-xs text-ink-500 dark:text-ink-400">
-            Your songs and setlists now live in your account in the cloud. If you used this
-            app before signing in, import that older local data into your account. It's safe
-            to run more than once — anything already in the cloud is skipped.
+            Your songs and setlists live in your account in the cloud. If you used this app
+            as a guest (or before signing in) on this device, import that local data into
+            your account. It's safe to run more than once — anything already in the cloud is
+            skipped.
           </p>
           <button className="btn-secondary" onClick={doImportLocal} disabled={importing}>
             <CloudUpload size={16} /> {importing ? 'Importing…' : 'Import my local data'}
@@ -201,6 +227,7 @@ export function Settings() {
           )}
         </div>
       </section>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 ---
 title: Author and export a song bundle (dev only)
-category: Managing the library (admin)
+category: Managing the library (developer)
 order: 10
 summary: Build a starter-library bundle from your songs and export it to commit into the app.
 ---
@@ -12,7 +12,7 @@ change the live, hosted app — only a new build can.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 - This tool only appears when running the app in a **development** build.
 - Add the songs you want in the bundle to your library first.
 

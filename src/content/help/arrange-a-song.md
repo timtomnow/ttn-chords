@@ -1,6 +1,6 @@
 ---
 title: Arrange a song from its parts
-category: Authoring (admin)
+category: Songwriting
 order: 25
 summary: Write a chorus once and play it four times — set the performance order without copying anything.
 ---
@@ -12,7 +12,7 @@ timing, so tagging the chorus once times all four of them.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 - Add the parts you need first — the arrangement is built out of them.
 
 ## Steps

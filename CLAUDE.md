@@ -37,6 +37,16 @@ phase plan or status log any more — git history is the record of what was done
     user which mode (`SQUARE_ENVIRONMENT`) the project is currently in before
     suggesting a test purchase.
 
+## Guest mode & admin-only areas
+- Sign-in is optional: **"Continue as guest"** (`src/lib/guest.ts`) stores the
+  guest's songs/setlists in the local Dexie tables. The functions in
+  `src/db/cloud/songs.ts` / `setlists.ts` branch on `getOwner()`
+  (`src/db/cloud/auth.ts`) — keep both paths working when changing them.
+  Anything cloud-only (notes, bundles, notifications, admin) must cope with no
+  user (return nothing / render nothing).
+- **Reports, Store and Inbox are admin-only for now** (beta): `adminOnly` in
+  `src/components/layout/nav.ts` + `RequireAdmin` routes in `App.tsx`.
+
 ## What this is
 **TTN Chords** — a Supabase-backed PWA for a music teacher running **group
 song-playing**. Author songs (lyrics + chords + rhythms), show clickable chord

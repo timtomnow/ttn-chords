@@ -1,9 +1,10 @@
 // Sign-in / sign-up screen. Public route (no shell). Redirects to the app once a
 // session exists. Email/password is the primary path; social buttons appear only
-// when VITE_ENABLE_SOCIAL_AUTH is set and the providers are configured.
+// when VITE_ENABLE_SOCIAL_AUTH is set and the providers are configured. "Continue
+// as guest" skips accounts entirely (data stays on this device).
 
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/layout/Logo';
 import {
   SOCIAL_AUTH_ENABLED,
@@ -19,8 +20,9 @@ const SOCIAL_PROVIDERS: { id: SocialProvider; label: string }[] = [
 ];
 
 export function Auth() {
-  const { session, loading, signIn, signUp, signInWithProvider } = useAuth();
+  const { session, loading, signIn, signUp, signInWithProvider, continueAsGuest } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,11 +31,17 @@ export function Auth() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const returnTo = (location.state as { from?: string } | null)?.from ?? '/songs';
+
   // Already signed in → bounce to where they were headed (or the app root).
+  // A guest may visit this page on purpose (to sign in), so guests stay here.
   if (!loading && session) {
-    const to =
-      (location.state as { from?: string } | null)?.from ?? '/songs';
-    return <Navigate to={to} replace />;
+    return <Navigate to={returnTo} replace />;
+  }
+
+  function onGuest() {
+    continueAsGuest();
+    navigate(returnTo, { replace: true });
   }
 
   async function onSubmit(e: FormEvent) {
@@ -188,6 +196,15 @@ export function Auth() {
             {mode === 'signin' ? 'Sign up' : 'Sign in'}
           </button>
         </p>
+
+        <div className="space-y-2 text-center">
+          <button className="btn-secondary w-full" type="button" onClick={onGuest}>
+            Continue as guest
+          </button>
+          <p className="text-xs text-ink-500 dark:text-ink-400">
+            No account needed. Your songs and setlists are saved on this device only.
+          </p>
+        </div>
       </div>
     </div>
   );

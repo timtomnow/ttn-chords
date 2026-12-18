@@ -1,6 +1,6 @@
 ---
 title: Create or import a song
-category: Authoring (admin)
+category: Songwriting
 order: 20
 summary: Start a new song from scratch or paste ChordPro, then fill in the details and build up its parts.
 ---
@@ -11,7 +11,7 @@ paste existing ChordPro text.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 - Fill in the **Key** early if you can: it turns on one-tap chord suggestions.
 
 ## Steps

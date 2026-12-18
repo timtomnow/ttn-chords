@@ -1,12 +1,13 @@
-// Route guard: gates the app shell behind a session. While the initial session
-// resolves we show a minimal loading state; with no session we redirect to /auth
-// and remember where the user was headed so we can return them after sign-in.
+// Route guard: gates the app shell behind a session OR guest mode. While the
+// initial session resolves we show a minimal loading state; with neither we
+// redirect to /auth and remember where the user was headed so we can return
+// them after sign-in.
 
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 
 export function RequireAuth() {
-  const { loading, session } = useAuth();
+  const { loading, session, isGuest } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -17,7 +18,7 @@ export function RequireAuth() {
     );
   }
 
-  if (!session) {
+  if (!session && !isGuest) {
     return (
       <Navigate
         to="/auth"

@@ -13,7 +13,8 @@ chord charts, images/logos, rhythm boxes, and text across one or more pages.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Reports are available to admin accounts only while they're in development.
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 
 ## Steps
 

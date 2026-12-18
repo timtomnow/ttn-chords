@@ -1,6 +1,6 @@
 ---
 title: Edit chords and lyrics on the beat grid
-category: Authoring (admin)
+category: Songwriting
 order: 45
 summary: Move, add, and retime chords — and edit, split, or add lyrics — on the same beat grid, with changes flowing back to the song.
 ---

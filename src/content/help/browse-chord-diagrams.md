@@ -8,7 +8,7 @@ summary: A quick reference for every chord chart on an instrument, with filters,
 The chord diagrams browser shows all of an instrument's chord charts in one
 place. Pick an instrument, narrow the list with the filters, and reorder it to
 suit how you think about chords. You can also add, customize, or remove charts
-right here — no admin mode required.
+right here — no songwriter mode required.
 
 ## Steps
 

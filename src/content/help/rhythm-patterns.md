@@ -1,6 +1,6 @@
 ---
 title: Create and attach a strum pattern
-category: Authoring (admin)
+category: Songwriting
 order: 50
 summary: Build a reusable strum/rhythm grid and attach it to a song's parts.
 ---
@@ -10,7 +10,7 @@ symbols) that you can attach to a part so players can see the feel.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 
 ## Steps
 

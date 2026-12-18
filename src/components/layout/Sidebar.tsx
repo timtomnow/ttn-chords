@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { HelpCircle, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
-import { NAV } from './nav';
+import { useNav } from './nav';
 import { InboxBadge } from './InboxBadge';
 import { useAuth } from '@/auth/AuthProvider';
 
@@ -15,6 +15,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Sidebar() {
   const { isAdmin } = useAuth();
+  const nav = useNav();
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-900 md:flex md:flex-col">
       <div className="px-6 py-6">
@@ -22,7 +23,7 @@ export function Sidebar() {
       </div>
       <nav className="flex-1 px-3">
         <ul className="space-y-1">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {nav.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink to={to} className={linkClass}>
                 <Icon size={18} />

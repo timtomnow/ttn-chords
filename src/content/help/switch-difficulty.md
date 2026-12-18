@@ -12,7 +12,7 @@ them on the spot, both while reading and while performing.
 ## Before you start
 
 - The song must have more than one difficulty version. If it only has one, no
-  switcher appears. Adding versions is an authoring task — see
+  switcher appears. Adding versions needs songwriter mode — see
   [Add difficulty versions of a song](/help/difficulty-versions).
 
 ## Steps

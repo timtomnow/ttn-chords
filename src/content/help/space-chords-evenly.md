@@ -1,6 +1,6 @@
 ---
 title: Space a song's chords evenly
-category: Authoring (admin)
+category: Songwriting
 order: 35
 summary: Give every chord a beat in one go — usually enough that you never have to tap a song through.
 ---
@@ -12,7 +12,7 @@ only the spots that are genuinely irregular afterwards.
 
 ## Before you start
 
-- Turn on [authoring (admin) mode](/help/turn-on-admin-mode).
+- Turn on [songwriter mode](/help/turn-on-songwriter-mode).
 - Set the song's **Time** and **Tempo (BPM)** first — spacing works in bars.
 
 ## Steps

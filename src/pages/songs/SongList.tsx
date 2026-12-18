@@ -4,13 +4,13 @@ import { Music, Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
-import { createSong, useAdminMode, useSongs } from '@/db/repo';
+import { createSong, useSongwriterMode, useSongs } from '@/db/repo';
 import { parseChordPro } from '@/lib/chordpro';
 
 export function SongList() {
   const songs = useSongs();
   const navigate = useNavigate();
-  const admin = useAdminMode();
+  const songwriter = useSongwriterMode();
   const [query, setQuery] = useState('');
   const [importOpen, setImportOpen] = useState(false);
 
@@ -37,7 +37,7 @@ export function SongList() {
         title="Songs"
         subtitle="Your songbook"
         actions={
-          admin ? (
+          songwriter ? (
             <>
               <button className="btn-secondary" onClick={() => setImportOpen(true)}>
                 Import
@@ -70,12 +70,12 @@ export function SongList() {
           icon={Music}
           title="No songs yet"
           description={
-            admin
+            songwriter
               ? 'Create a song or import ChordPro to get started.'
-              : 'Sync a starter library from Settings, or ask an admin to add songs.'
+              : 'Sync a starter library from Settings, or turn on songwriter mode there to add your own.'
           }
           action={
-            admin ? (
+            songwriter ? (
               <button className="btn-primary" onClick={quickAdd}>
                 <Plus size={16} /> New song
               </button>
