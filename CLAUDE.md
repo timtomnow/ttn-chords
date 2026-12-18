@@ -109,6 +109,9 @@ src/
     chordproEdit.ts caret-aware ChordPro text edits (editor shortcuts)
     music.ts       transpose / chord parsing (Phase 1) + diatonicChords
     timeline.ts    flatten per-section beats → one absolute beat timeline (Phase 12)
+    fretboard.ts   Fretboard tool: tunings, visible frets, scale/chord/interval
+                   highlighting + degree colours (pure, tested);
+                   fretboardAudio.ts is its press-and-hold synth
     chordpro.ts    ChordPro parse/serialize (Phase 2)
     help.ts        in-app Help loader (inlines content/help/*.md, ToC, slugs)
   content/help/    user-facing how-to guides (Markdown + frontmatter; ttn-docs)

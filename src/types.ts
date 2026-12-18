@@ -504,6 +504,31 @@ export type TunerSettings = {
   a4: number;
 };
 
+export type FretboardInstrument = 'guitar' | 'ukulele' | 'baritone' | 'bass';
+export type FretboardShow = 'scale' | 'chord' | 'interval';
+export type FretboardScale = 'major' | 'minor' | 'majorPent' | 'minorPent';
+export type FretboardChord = 'major' | 'minor' | '7' | 'maj7' | 'sus4' | 'sus2' | 'dim';
+
+/** Fretboard practice tool preferences (Music Tools). Additive; non-indexed. */
+export type FretboardSettings = {
+  instrument: FretboardInstrument;
+  hand: 'right' | 'left';
+  /** First fret shown; 0 = include the open strings. */
+  startFret: number;
+  /** How many frets to show from startFret (the open row is extra). */
+  fretCount: number;
+  preferFlats: boolean;
+  orientation: 'portrait' | 'landscape';
+  showNames: boolean;
+  /** Root pitch class 0–11 (C = 0), or null when none is set. */
+  root: number | null;
+  show: FretboardShow;
+  scale: FretboardScale;
+  chord: FretboardChord;
+  /** Interval mode: semitones above the root (1–11) to highlight. */
+  intervals: number[];
+};
+
 // ─────────────────────────────────────────────────────────────────────────
 // Shared: photos/images + app settings
 // ─────────────────────────────────────────────────────────────────────────
@@ -562,6 +587,8 @@ export type AppSettings = {
   metronome?: MetronomeSettings;
   /** Tuner tool preferences (Music Tools). Additive; non-indexed. */
   tuner?: TunerSettings;
+  /** Fretboard tool preferences (Music Tools). Additive; non-indexed. */
+  fretboard?: FretboardSettings;
   /** Chord-sound (play-along) preferences for the Highway. Additive; non-indexed. */
   chordSounds?: ChordSoundSettings;
   updatedAt: number;

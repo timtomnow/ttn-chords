@@ -1,0 +1,208 @@
+// The playable fretboard grid for the Fretboard tool. Purely presentational:
+// it lays out strings × frets for the chosen orientation/handedness, styles each
+// note (highlight colour, root border, name), and reports press/release so the
+// page can play sound. Pressing shows immediately (local pressed state).
+//
+// Layout conventions (mirror-image for left-handed):
+//   portrait  — strings are columns (thickest on the left for right-handed), the
+//               nut is at the top, frets run downward. Like a chord diagram.
+//   landscape — strings are rows (1st/thinnest string on top, like tab), the nut
+//               is on the left for right-handed (right for left-handed).
+
+import { useCallback, useRef, useState, type PointerEvent } from 'react';
+import { mod12, noteName } from '@/lib/music';
+import { degreeColor, degreeOf, fretMarker, noteAtFret } from '@/lib/fretboard';
+
+export type FretboardProps = {
+  /** Open-string MIDI notes, thickest/top string first. */
+  strings: number[];
+  frets: number[];
+  orientation: 'portrait' | 'landscape';
+  hand: 'right' | 'left';
+  preferFlats: boolean;
+  showNames: boolean;
+  root: number | null;
+  steps: number[];
+  /** Highlight the board while waiting for a root tap. */
+  picking: boolean;
+  onPress: (pointerId: number, midi: number) => void;
+  onRelease: (pointerId: number) => void;
+};
+
+/** Visual string thickness (px) — lower strings are heavier. */
+function stringPx(midi: number): number {
+  if (midi < 50) return 3;
+  if (midi < 58) return 2;
+  return 1;
+}
+
+export function Fretboard(props: FretboardProps) {
+  const { strings, frets, orientation, hand, picking } = props;
+  const [pressed, setPressed] = useState<Set<string>>(() => new Set());
+  const pointers = useRef(new Map<number, string>());
+
+  const press = useCallback(
+    (e: PointerEvent<HTMLButtonElement>, key: string, midi: number) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      pointers.current.set(e.pointerId, key);
+      setPressed((s) => new Set(s).add(key));
+      props.onPress(e.pointerId, midi);
+    },
+    [props],
+  );
+
+  const release = useCallback(
+    (e: PointerEvent<HTMLButtonElement>) => {
+      const key = pointers.current.get(e.pointerId);
+      if (key === undefined) return;
+      pointers.current.delete(e.pointerId);
+      setPressed((s) => {
+        const next = new Set(s);
+        next.delete(key);
+        return next;
+      });
+      props.onRelease(e.pointerId);
+    },
+    [props],
+  );
+
+  // Physical string order → on-screen order.
+  const stringIdx = strings.map((_, i) => i);
+  const portrait = orientation === 'portrait';
+  const lefty = hand === 'left';
+  // Portrait: thickest on the left (right-handed). Landscape: thinnest on top.
+  const screenStrings = portrait
+    ? lefty
+      ? [...stringIdx].reverse()
+      : stringIdx
+    : [...stringIdx].reverse();
+  const screenFrets = !portrait && lefty ? [...frets].reverse() : frets;
+
+  const cell = (si: number, fret: number) => {
+    const midi = noteAtFret(strings[si], fret);
+    const pc = mod12(midi);
+    const degree = degreeOf(pc, props.root, props.steps);
+    const lit = degree !== null;
+    const isRoot = degree === 0;
+    const key = `${si}:${fret}`;
+    const isPressed = pressed.has(key);
+    const name = noteName(pc, props.preferFlats);
+    const showName = props.showNames && (props.root === null || lit);
+    const open = fret === 0;
+    const thick = stringPx(strings[si]);
+
+    // Fret wire after this cell (toward the body); a thick nut after the open row.
+    const wire = portrait
+      ? open
+        ? 'border-b-[6px] border-b-stone-200'
+        : 'border-b-2 border-b-stone-400/70'
+      : open
+        ? lefty
+          ? 'border-l-[6px] border-l-stone-200'
+          : 'border-r-[6px] border-r-stone-200'
+        : lefty
+          ? 'border-l-2 border-l-stone-400/70'
+          : 'border-r-2 border-r-stone-400/70';
+
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-label={`${name}, fret ${fret}`}
+        onPointerDown={(e) => press(e, key, midi)}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onPointerLeave={release}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          if (e.repeat) return;
+          props.onPress(-1, midi);
+          setTimeout(() => props.onRelease(-1), 250);
+        }}
+        className={[
+          'relative flex touch-manipulation select-none items-center justify-center outline-none [-webkit-touch-callout:none]',
+          'focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+          portrait ? 'h-12' : 'h-11',
+          open ? '' : 'bg-stone-800',
+          isPressed ? 'bg-stone-600' : '',
+          wire,
+        ].join(' ')}
+      >
+        {/* The string */}
+        <span
+          aria-hidden
+          className={[
+            'pointer-events-none absolute bg-stone-300',
+            portrait ? 'inset-y-0 left-1/2 -translate-x-1/2' : 'inset-x-0 top-1/2 -translate-y-1/2',
+          ].join(' ')}
+          style={portrait ? { width: thick } : { height: thick }}
+        />
+        {/* The note */}
+        <span
+          className={[
+            'relative z-[1] flex items-center justify-center rounded-full text-[11px] font-semibold leading-none transition-transform duration-75',
+            lit ? 'h-9 w-9 text-white shadow' : showName ? 'h-8 w-8' : 'h-3.5 w-3.5',
+            !lit && showName ? 'bg-stone-100 text-stone-800' : '',
+            !lit && !showName ? (props.root === null ? 'bg-stone-100/40' : 'bg-stone-500/30') : '',
+            isRoot ? 'ring-[3px] ring-white ring-offset-2 ring-offset-black' : '',
+            isPressed ? 'scale-125 brightness-125' : '',
+          ].join(' ')}
+          style={lit ? { backgroundColor: degreeColor(degree) } : undefined}
+        >
+          {showName ? name : null}
+        </span>
+      </button>
+    );
+  };
+
+  const fretLabel = (fret: number) => {
+    const marker = fretMarker(fret);
+    return (
+      <span
+        key={`label-${fret}`}
+        className={[
+          'flex select-none items-center justify-center text-[11px] tabular-nums',
+          marker ? 'font-bold text-ink-700 dark:text-ink-200' : 'text-ink-400',
+          portrait ? 'h-12 flex-col' : 'h-6 gap-0.5',
+        ].join(' ')}
+      >
+        {fret}
+        {marker > 0 && (
+          <span className="text-[8px] leading-none text-accent">{marker === 2 ? '••' : '•'}</span>
+        )}
+      </span>
+    );
+  };
+
+  const frame = [
+    'mx-auto w-max max-w-full overflow-x-auto rounded-xl p-1 transition',
+    picking ? 'ring-2 ring-accent' : '',
+  ].join(' ');
+
+  if (portrait) {
+    const cols = `1.75rem repeat(${strings.length}, minmax(2.5rem, 3.5rem))`;
+    return (
+      <div className={frame}>
+        <div className="grid" style={{ gridTemplateColumns: cols }}>
+          {screenFrets.map((fret) => [
+            fretLabel(fret),
+            ...screenStrings.map((si) => cell(si, fret)),
+          ])}
+        </div>
+      </div>
+    );
+  }
+
+  const cols = `repeat(${screenFrets.length}, minmax(2.4rem, 3.5rem))`;
+  return (
+    <div className={frame}>
+      <div className="grid" style={{ gridTemplateColumns: cols }}>
+        {screenStrings.map((si) => screenFrets.map((fret) => cell(si, fret)))}
+        {screenFrets.map((fret) => fretLabel(fret))}
+      </div>
+    </div>
+  );
+}

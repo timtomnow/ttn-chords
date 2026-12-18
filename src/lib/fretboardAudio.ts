@@ -1,0 +1,97 @@
+// A tiny string-ish synth for the Fretboard tool. Press = noteOn (a plucked
+// attack that slowly fades like a string while held), release = noteOff (rings
+// on briefly, then fades). Built from oscillators at play time — nothing to
+// download. One shared AudioContext, created lazily on the first press (browsers
+// only allow audio to start from a user gesture).
+
+const midiToHz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+
+/** Peak level of one note. Several can ring at once, so keep headroom. */
+const PEAK = 0.35;
+/** How quickly a held note fades (time constant, s) — a string never sustains forever. */
+const HOLD_FADE_S = 1.6;
+/** Time constant of the fade after release — the note rings "slightly longer"
+ *  than the press (~0.6 s until near-silent). */
+const RELEASE_S = 0.18;
+/** Below this the fundamental is too low for phone speakers, so add an octave. */
+const LOW_MIDI = 45;
+
+type Voice = { gain: GainNode; oscs: OscillatorNode[] };
+
+export class FretboardSynth {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private voices = new Map<string | number, Voice>();
+
+  private ensure(): AudioContext {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.8;
+      this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return this.ctx;
+  }
+
+  /** Start a note. `id` identifies the press (e.g. a pointer id) for noteOff. */
+  noteOn(id: string | number, midi: number): void {
+    const ctx = this.ensure();
+    this.noteOff(id);
+    const t = ctx.currentTime;
+    const f = midiToHz(midi);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(PEAK, t + 0.005);
+    // Quick pluck decay to a body level, then a slow string-like fade.
+    gain.gain.setTargetAtTime(PEAK * 0.45, t + 0.005, 0.12);
+    gain.gain.setTargetAtTime(0, t + 0.4, HOLD_FADE_S);
+
+    // Bright attack that mellows, like a plucked string.
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(12000, f * 10), t);
+    filter.frequency.setTargetAtTime(Math.min(8000, f * 3), t, 0.15);
+    filter.connect(gain);
+    gain.connect(this.master!);
+
+    const oscs: OscillatorNode[] = [];
+    const add = (type: OscillatorType, freq: number, level: number) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.value = level;
+      o.connect(g).connect(filter);
+      o.start(t);
+      oscs.push(o);
+    };
+    add('triangle', f, 1);
+    add('sawtooth', f, 0.25);
+    if (midi < LOW_MIDI) add('sine', f * 2, 0.6);
+
+    this.voices.set(id, { gain, oscs });
+  }
+
+  /** Release a note: it rings on briefly, then stops. */
+  noteOff(id: string | number): void {
+    const v = this.voices.get(id);
+    if (!v || !this.ctx) return;
+    this.voices.delete(id);
+    const t = this.ctx.currentTime;
+    v.gain.gain.cancelScheduledValues(t);
+    v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+    v.gain.gain.setTargetAtTime(0, t, RELEASE_S);
+    for (const o of v.oscs) o.stop(t + RELEASE_S * 8);
+  }
+
+  /** Stop everything and free the audio device. */
+  dispose(): void {
+    for (const id of [...this.voices.keys()]) this.noteOff(id);
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.master = null;
+    if (ctx) setTimeout(() => void ctx.close(), 1500);
+  }
+}
