@@ -557,6 +557,27 @@ export type ScaleDrillSettings = {
   click: boolean;
 };
 
+// Drills & Skills → Interval training: an ear-training quiz on the fretboard.
+
+export type IntervalQuizSettings = {
+  /** Number of questions in a quiz. */
+  questions: number;
+  /** Semitones ABOVE the root to quiz (1–12; 12 = octave). */
+  above: number[];
+  /** Semitones BELOW the root to quiz (1–12). */
+  below: number[];
+  /** Mark the root note on the fretboard during the question. */
+  showRoot: boolean;
+  /** Answer by tapping the note on the fretboard, or by picking the interval. */
+  answerMode: 'fretboard' | 'list';
+  rootMode: 'random' | 'fixed';
+  /** Fixed-root mode: the exact root (MIDI), or null until chosen. */
+  fixedRoot: number | null;
+  /** Random-root mode: roots are picked from these frets (inclusive), any string. */
+  fretMin: number;
+  fretMax: number;
+};
+
 // ─────────────────────────────────────────────────────────────────────────
 // Shared: photos/images + app settings
 // ─────────────────────────────────────────────────────────────────────────
@@ -619,6 +640,8 @@ export type AppSettings = {
   fretboard?: FretboardSettings;
   /** Scales drill preferences (Drills & Skills). Additive; non-indexed. */
   scaleDrill?: ScaleDrillSettings;
+  /** Interval training quiz preferences (Drills & Skills). Additive; non-indexed. */
+  intervalQuiz?: IntervalQuizSettings;
   /** Chord-sound (play-along) preferences for the Highway. Additive; non-indexed. */
   chordSounds?: ChordSoundSettings;
   updatedAt: number;

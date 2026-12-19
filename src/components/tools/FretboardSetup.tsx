@@ -87,13 +87,23 @@ export function Segmented<T extends string | number | boolean>({
 export function FretboardSetup({
   cfg,
   onChange,
+  hideStartFret,
 }: {
   cfg: FretboardSettings;
   onChange: (patch: Partial<FretboardSettings>) => void;
+  /** For tools that position the board themselves (the interval quiz moves it
+   *  to each question). */
+  hideStartFret?: boolean;
 }) {
   return (
     <div className="card grid grid-cols-6 gap-3 p-3 sm:flex sm:flex-wrap sm:items-end">
-      <Field label="Instrument" className="col-span-6 sm:min-w-[11rem] sm:flex-1">
+      <Field
+        label="Instrument"
+        className={[
+          hideStartFret ? 'col-span-4' : 'col-span-6',
+          'sm:min-w-[11rem] sm:flex-1',
+        ].join(' ')}
+      >
         <select
           className={selectClass}
           value={cfg.instrument}
@@ -106,20 +116,25 @@ export function FretboardSetup({
           ))}
         </select>
       </Field>
-      <Field label="Starting fret" className="col-span-3 sm:w-24">
-        <select
-          className={selectClass}
-          value={cfg.startFret}
-          onChange={(e) => onChange({ startFret: Number(e.target.value) })}
-        >
-          {START_FRETS.map((f) => (
-            <option key={f} value={f}>
-              {f === 0 ? '0 (open)' : f}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Frets shown" className="col-span-3 sm:w-20">
+      {!hideStartFret && (
+        <Field label="Starting fret" className="col-span-3 sm:w-24">
+          <select
+            className={selectClass}
+            value={cfg.startFret}
+            onChange={(e) => onChange({ startFret: Number(e.target.value) })}
+          >
+            {START_FRETS.map((f) => (
+              <option key={f} value={f}>
+                {f === 0 ? '0 (open)' : f}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field
+        label="Frets shown"
+        className={hideStartFret ? 'col-span-2 sm:w-24' : 'col-span-3 sm:w-20'}
+      >
         <select
           className={selectClass}
           value={cfg.fretCount}
@@ -148,8 +163,16 @@ export function FretboardSetup({
         value={cfg.preferFlats}
         onChange={(preferFlats) => onChange({ preferFlats })}
         options={[
-          { value: true, label: <span className="text-lg leading-none">♭</span>, title: 'Flats (B♭)' },
-          { value: false, label: <span className="text-lg leading-none">♯</span>, title: 'Sharps (A♯)' },
+          {
+            value: true,
+            label: <span className="text-lg leading-none">♭</span>,
+            title: 'Flats (B♭)',
+          },
+          {
+            value: false,
+            label: <span className="text-lg leading-none">♯</span>,
+            title: 'Sharps (A♯)',
+          },
         ]}
       />
       <Segmented
@@ -158,8 +181,16 @@ export function FretboardSetup({
         value={cfg.orientation}
         onChange={(orientation) => onChange({ orientation })}
         options={[
-          { value: 'portrait', label: <RectangleVertical size={18} />, title: 'Portrait' },
-          { value: 'landscape', label: <RectangleHorizontal size={18} />, title: 'Landscape' },
+          {
+            value: 'portrait',
+            label: <RectangleVertical size={18} />,
+            title: 'Portrait',
+          },
+          {
+            value: 'landscape',
+            label: <RectangleHorizontal size={18} />,
+            title: 'Landscape',
+          },
         ]}
       />
     </div>

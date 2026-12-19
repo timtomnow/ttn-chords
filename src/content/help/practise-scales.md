@@ -66,3 +66,4 @@ anything else, stop it first.
 
 - [Practice on the fretboard](/help/use-the-fretboard)
 - [Use the metronome](/help/use-the-metronome)
+- [Train your ear on intervals](/help/train-your-ear-on-intervals)

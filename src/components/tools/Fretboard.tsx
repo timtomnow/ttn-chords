@@ -15,6 +15,15 @@ import { useCallback, useRef, useState, type PointerEvent } from 'react';
 import { mod12, noteName } from '@/lib/music';
 import { degreeColor, degreeOf, fretMarker, noteAtFret } from '@/lib/fretboard';
 
+/** A quiz mark on one exact pitch (every position of it). */
+export type NoteMark = 'root' | 'selected' | 'correct' | 'wrong';
+
+const MARK_COLORS: Record<Exclude<NoteMark, 'selected'>, string> = {
+  root: degreeColor(0),
+  correct: 'hsl(142 70% 36%)',
+  wrong: 'hsl(0 72% 50%)',
+};
+
 export type FretboardProps = {
   /** Open-string MIDI notes, thickest/top string first. */
   strings: number[];
@@ -32,6 +41,9 @@ export type FretboardProps = {
   active?: ReadonlySet<number>;
   /** MIDI note to get ready for: blinks gently on every position of that pitch. */
   cue?: number | null;
+  /** Exact-pitch marks (MIDI → mark) that override the scale colouring — the
+   *  interval quiz's root, the player's pick, and the right/wrong reveal. */
+  marks?: ReadonlyMap<number, NoteMark>;
   onPress: (pointerId: number, midi: number) => void;
   onRelease: (pointerId: number) => void;
 };
@@ -89,14 +101,18 @@ export function Fretboard(props: FretboardProps) {
   const cell = (si: number, fret: number) => {
     const midi = noteAtFret(strings[si], fret);
     const pc = mod12(midi);
-    const degree = degreeOf(pc, props.root, props.steps);
-    const lit = degree !== null;
-    const isRoot = degree === 0;
+    const mark = props.marks?.get(midi);
+    const degree = mark ? null : degreeOf(pc, props.root, props.steps);
+    const lit = degree !== null || (!!mark && mark !== 'selected');
+    const isRoot = degree === 0 || mark === 'root' || mark === 'correct';
+    const isSelected = mark === 'selected';
+    const markColor = mark && mark !== 'selected' ? MARK_COLORS[mark] : null;
     const key = `${si}:${fret}`;
     const isPressed = pressed.has(key) || !!props.active?.has(midi);
     const isCue = props.cue === midi && !isPressed;
     const name = noteName(pc, props.preferFlats);
-    const showName = props.showNames && (props.root === null || lit);
+    const showName =
+      props.showNames && ((props.root === null && !props.marks) || lit || isSelected);
     const open = fret === 0;
     const thick = stringPx(strings[si]);
 
@@ -152,14 +168,25 @@ export function Fretboard(props: FretboardProps) {
         <span
           className={[
             'relative z-[1] flex items-center justify-center rounded-full text-[11px] font-semibold leading-none transition-transform duration-75',
-            lit ? 'h-9 w-9 text-white shadow' : showName ? 'h-8 w-8' : 'h-3.5 w-3.5',
-            !lit && showName ? 'bg-stone-100 text-stone-800' : '',
-            !lit && !showName ? (props.root === null ? 'bg-stone-100/40' : 'bg-stone-500/30') : '',
+            lit || isSelected ? 'h-9 w-9 text-white shadow' : showName ? 'h-8 w-8' : 'h-3.5 w-3.5',
+            isSelected ? 'bg-accent text-accent-fg ring-[3px] ring-white ring-offset-2 ring-offset-black' : '',
+            !lit && !isSelected && showName ? 'bg-stone-100 text-stone-800' : '',
+            !lit && !isSelected && !showName
+              ? props.root === null && !props.marks
+                ? 'bg-stone-100/40'
+                : 'bg-stone-500/30'
+              : '',
             isRoot ? 'ring-[3px] ring-white ring-offset-2 ring-offset-black' : '',
             isPressed ? 'scale-125 brightness-125 shadow-[0_0_0_4px_rgba(255,255,255,0.6),0_0_14px_4px_rgba(255,255,255,0.45)]' : '',
             isCue ? 'animate-pulse outline outline-[3px] outline-offset-2 outline-amber-300' : '',
           ].join(' ')}
-          style={lit ? { backgroundColor: degreeColor(degree) } : undefined}
+          style={
+            markColor
+              ? { backgroundColor: markColor }
+              : degree !== null
+                ? { backgroundColor: degreeColor(degree) }
+                : undefined
+          }
         >
           {showName ? name : null}
         </span>

@@ -115,6 +115,8 @@ src/
                    schedules notes on the metronome's clock for drills)
     scaleDrill.ts  Drills & Skills → Scales: pure timing model (count-in,
                    passes padded to bars, rest bars, key cycling) (tested)
+    intervalQuiz.ts Drills & Skills → Interval training: interval names,
+                   random question generation (root + target on the neck) (tested)
     chordpro.ts    ChordPro parse/serialize (Phase 2)
     help.ts        in-app Help loader (inlines content/help/*.md, ToC, slugs)
   content/help/    user-facing how-to guides (Markdown + frontmatter; ttn-docs)

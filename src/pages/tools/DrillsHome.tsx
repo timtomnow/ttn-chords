@@ -2,7 +2,7 @@
 // plays along on the shared fretboard (see FretboardSetup / Fretboard).
 
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ear, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 const DRILLS = [
@@ -11,6 +11,12 @@ const DRILLS = [
     icon: TrendingUp,
     title: 'Scales',
     desc: 'Play a scale up and down with a metronome and count-in, then move through the keys.',
+  },
+  {
+    to: 'intervals',
+    icon: Ear,
+    title: 'Interval training',
+    desc: 'An ear-training quiz: hear two notes and name the interval, or find it on the neck.',
   },
 ];
 

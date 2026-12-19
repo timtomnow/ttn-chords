@@ -87,6 +87,12 @@ export class FretboardSynth {
     return { gain, oscs };
   }
 
+  /** The audio clock (s), waking the device if needed — for queuing playAt()
+   *  notes. Call from a tap the first time (browser audio rules). */
+  now(): number {
+    return this.ensure().currentTime;
+  }
+
   /** Start a note. `id` identifies the press (e.g. a pointer id) for noteOff. */
   noteOn(id: string | number, midi: number): void {
     const ctx = this.ensure();

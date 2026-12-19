@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Fretboard } from '@/components/tools/Fretboard';
+import { IntervalChip } from '@/components/tools/IntervalChip';
 import { Field, FretboardSetup, selectClass } from '@/components/tools/FretboardSetup';
 import { saveSettings, useSettings } from '@/db/repo';
 import { mod12, noteName } from '@/lib/music';
@@ -250,35 +251,5 @@ export function FretboardPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function IntervalChip({
-  semitone,
-  active,
-  small,
-  onToggle,
-}: {
-  semitone: number;
-  active: boolean;
-  small?: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onToggle}
-      className={[
-        'rounded-full border font-semibold tabular-nums transition',
-        small ? 'h-8 min-w-[2.5rem] px-2 text-xs' : 'h-9 min-w-[2.75rem] px-3 text-sm',
-        active
-          ? 'border-transparent text-white'
-          : 'border-ink-300 text-ink-700 hover:border-accent dark:border-ink-700 dark:text-ink-200',
-      ].join(' ')}
-      style={active ? { backgroundColor: degreeColor(semitone) } : undefined}
-    >
-      {DEGREE_LABELS[semitone]}
-    </button>
   );
 }
