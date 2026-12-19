@@ -504,7 +504,7 @@ export type TunerSettings = {
   a4: number;
 };
 
-export type FretboardInstrument = 'guitar' | 'ukulele' | 'baritone' | 'bass';
+export type FretboardInstrument = 'guitar' | 'ukulele' | 'ukulele-low-g' | 'baritone' | 'bass';
 export type FretboardShow = 'scale' | 'chord' | 'interval';
 export type FretboardScale = 'major' | 'minor' | 'majorPent' | 'minorPent';
 export type FretboardChord = 'major' | 'minor' | '7' | 'maj7' | 'sus4' | 'sus2' | 'dim';

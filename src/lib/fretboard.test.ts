@@ -28,6 +28,10 @@ describe('instruments', () => {
     expect(getFretboardInstrument('ukulele').strings[0]).toBeGreaterThan(
       getFretboardInstrument('ukulele').strings[1],
     );
+    expect(names('ukulele-low-g')).toEqual(['G', 'C', 'E', 'A']);
+    expect(getFretboardInstrument('ukulele-low-g').strings[0]).toBe(
+      getFretboardInstrument('ukulele').strings[0] - 12,
+    );
     expect(names('baritone')).toEqual(['D', 'G', 'B', 'E']);
     expect(names('bass')).toEqual(['E', 'A', 'D', 'G']);
   });

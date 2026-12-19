@@ -19,7 +19,7 @@ shape of a scale or chord across the whole neck.
 
 1. Open **Tools** and tap **Fretboard**.
 2. At the top, choose your setup:
-   - **Instrument**: guitar, ukulele, baritone ukulele, or bass.
+   - **Instrument**: guitar, ukulele (high G), low G ukulele, baritone ukulele, or bass.
    - **Starting fret**: **0 (open)** includes the open strings, or start higher
      up the neck.
    - **Frets shown**: how many frets to show at once.

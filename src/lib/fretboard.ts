@@ -17,13 +17,15 @@ export type FretboardInstrumentInfo = {
   id: FretboardInstrument;
   label: string;
   /** Open-string MIDI notes in physical order: thickest/top string first
-   *  (guitar 6th string … 1st string). Re-entrant ukulele G is first. */
+   *  (guitar 6th string … 1st string). Re-entrant ukulele G is first
+   *  (low-G ukulele: the same G an octave down). */
   strings: number[];
 };
 
 export const FRETBOARD_INSTRUMENTS: FretboardInstrumentInfo[] = [
   { id: 'guitar', label: 'Guitar (EADGBE)', strings: [40, 45, 50, 55, 59, 64] },
   { id: 'ukulele', label: 'Ukulele (GCEA)', strings: [67, 60, 64, 69] },
+  { id: 'ukulele-low-g', label: 'Low G Ukulele (GCEA)', strings: [55, 60, 64, 69] },
   { id: 'baritone', label: 'Baritone ukulele (DGBE)', strings: [50, 55, 59, 64] },
   { id: 'bass', label: 'Bass (EADG)', strings: [28, 33, 38, 43] },
 ];
