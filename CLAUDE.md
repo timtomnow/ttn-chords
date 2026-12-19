@@ -111,7 +111,10 @@ src/
     timeline.ts    flatten per-section beats → one absolute beat timeline (Phase 12)
     fretboard.ts   Fretboard tool: tunings, visible frets, scale/chord/interval
                    highlighting + degree colours (pure, tested);
-                   fretboardAudio.ts is its press-and-hold synth
+                   fretboardAudio.ts is its press-and-hold synth (also
+                   schedules notes on the metronome's clock for drills)
+    scaleDrill.ts  Drills & Skills → Scales: pure timing model (count-in,
+                   passes padded to bars, rest bars, key cycling) (tested)
     chordpro.ts    ChordPro parse/serialize (Phase 2)
     help.ts        in-app Help loader (inlines content/help/*.md, ToC, slugs)
   content/help/    user-facing how-to guides (Markdown + frontmatter; ttn-docs)

@@ -22,26 +22,40 @@ export class FretboardSynth {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private voices = new Map<string | number, Voice>();
+  /** Notes scheduled with playAt(), so stopScheduled() can cut them off. */
+  private scheduled = new Set<Voice>();
+  /** True when the context belongs to someone else (the drill's metronome). */
+  private readonly shared: boolean;
 
-  private ensure(): AudioContext {
-    if (!this.ctx) {
-      this.ctx = new AudioContext();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.8;
-      this.master.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
-    return this.ctx;
+  /**
+   * Pass an AudioContext to play on someone else's clock (the scale drill uses
+   * the metronome's, so notes land exactly on the click). Without one, the synth
+   * makes its own on the first press.
+   */
+  constructor(ctx?: AudioContext) {
+    this.shared = !!ctx;
+    if (ctx) this.attach(ctx);
   }
 
-  /** Start a note. `id` identifies the press (e.g. a pointer id) for noteOff. */
-  noteOn(id: string | number, midi: number): void {
-    const ctx = this.ensure();
-    this.noteOff(id);
-    const t = ctx.currentTime;
+  private attach(ctx: AudioContext): void {
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0.8;
+    this.master.connect(ctx.destination);
+  }
+
+  private ensure(): AudioContext {
+    if (!this.ctx) this.attach(new AudioContext());
+    if (this.ctx!.state === 'suspended') void this.ctx!.resume();
+    return this.ctx!;
+  }
+
+  /** Build a plucked voice that starts at audio time `t`. */
+  private voice(ctx: AudioContext, midi: number, t: number): Voice {
     const f = midiToHz(midi);
 
     const gain = ctx.createGain();
+    gain.gain.value = 0;
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(PEAK, t + 0.005);
     // Quick pluck decay to a body level, then a slow string-like fade.
@@ -70,8 +84,14 @@ export class FretboardSynth {
     add('triangle', f, 1);
     add('sawtooth', f, 0.25);
     if (midi < LOW_MIDI) add('sine', f * 2, 0.6);
+    return { gain, oscs };
+  }
 
-    this.voices.set(id, { gain, oscs });
+  /** Start a note. `id` identifies the press (e.g. a pointer id) for noteOff. */
+  noteOn(id: string | number, midi: number): void {
+    const ctx = this.ensure();
+    this.noteOff(id);
+    this.voices.set(id, this.voice(ctx, midi, ctx.currentTime));
   }
 
   /** Release a note: it rings on briefly, then stops. */
@@ -86,12 +106,41 @@ export class FretboardSynth {
     for (const o of v.oscs) o.stop(t + RELEASE_S * 8);
   }
 
-  /** Stop everything and free the audio device. */
+  /**
+   * Schedule a whole note ahead of time: starts at audio time `when`, released
+   * after `duration` seconds. Used by the drills, which queue notes slightly
+   * ahead on the metronome's clock.
+   */
+  playAt(midi: number, when: number, duration: number): void {
+    const ctx = this.ensure();
+    const v = this.voice(ctx, midi, when);
+    const off = when + Math.max(0.05, duration);
+    v.gain.gain.setTargetAtTime(0, off, RELEASE_S);
+    for (const o of v.oscs) o.stop(off + RELEASE_S * 8);
+    this.scheduled.add(v);
+    v.oscs[0].onended = () => this.scheduled.delete(v);
+  }
+
+  /** Quickly silence everything queued with playAt() (drill stopped). */
+  stopScheduled(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const v of this.scheduled) {
+      v.gain.gain.cancelScheduledValues(t);
+      v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+      v.gain.gain.setTargetAtTime(0, t, 0.03);
+      for (const o of v.oscs) o.stop(t + 0.25);
+    }
+    this.scheduled.clear();
+  }
+
+  /** Stop everything and free the audio device (unless it's shared). */
   dispose(): void {
     for (const id of [...this.voices.keys()]) this.noteOff(id);
+    this.stopScheduled();
     const ctx = this.ctx;
     this.ctx = null;
     this.master = null;
-    if (ctx) setTimeout(() => void ctx.close(), 1500);
+    if (ctx && !this.shared) setTimeout(() => void ctx.close(), 1500);
   }
 }

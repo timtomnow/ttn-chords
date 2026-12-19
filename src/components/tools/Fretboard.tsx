@@ -1,7 +1,9 @@
 // The playable fretboard grid for the Fretboard tool. Purely presentational:
 // it lays out strings × frets for the chosen orientation/handedness, styles each
 // note (highlight colour, root border, name), and reports press/release so the
-// page can play sound. Pressing shows immediately (local pressed state).
+// page can play sound. Pressing shows immediately (local pressed state). A
+// drill can also light notes as if pressed (`active`) and make the next note
+// blink (`cue`).
 //
 // Layout conventions (mirror-image for left-handed):
 //   portrait  — strings are columns (thickest on the left for right-handed), the
@@ -25,6 +27,11 @@ export type FretboardProps = {
   steps: number[];
   /** Highlight the board while waiting for a root tap. */
   picking: boolean;
+  /** MIDI notes to show as pressed (a drill playing them) — every position of
+   *  that exact pitch lights up, since any of them is a right place to play it. */
+  active?: ReadonlySet<number>;
+  /** MIDI note to get ready for: blinks gently on every position of that pitch. */
+  cue?: number | null;
   onPress: (pointerId: number, midi: number) => void;
   onRelease: (pointerId: number) => void;
 };
@@ -86,7 +93,8 @@ export function Fretboard(props: FretboardProps) {
     const lit = degree !== null;
     const isRoot = degree === 0;
     const key = `${si}:${fret}`;
-    const isPressed = pressed.has(key);
+    const isPressed = pressed.has(key) || !!props.active?.has(midi);
+    const isCue = props.cue === midi && !isPressed;
     const name = noteName(pc, props.preferFlats);
     const showName = props.showNames && (props.root === null || lit);
     const open = fret === 0;
@@ -148,7 +156,8 @@ export function Fretboard(props: FretboardProps) {
             !lit && showName ? 'bg-stone-100 text-stone-800' : '',
             !lit && !showName ? (props.root === null ? 'bg-stone-100/40' : 'bg-stone-500/30') : '',
             isRoot ? 'ring-[3px] ring-white ring-offset-2 ring-offset-black' : '',
-            isPressed ? 'scale-125 brightness-125' : '',
+            isPressed ? 'scale-125 brightness-125 shadow-[0_0_0_4px_rgba(255,255,255,0.6),0_0_14px_4px_rgba(255,255,255,0.45)]' : '',
+            isCue ? 'animate-pulse outline outline-[3px] outline-offset-2 outline-amber-300' : '',
           ].join(' ')}
           style={lit ? { backgroundColor: degreeColor(degree) } : undefined}
         >

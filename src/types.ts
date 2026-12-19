@@ -529,6 +529,34 @@ export type FretboardSettings = {
   intervals: number[];
 };
 
+// Drills & Skills → Scales: a metronome-driven scale exercise on the fretboard.
+// The instrument setup is shared with the Fretboard tool (AppSettings.fretboard);
+// only the exercise itself lives here.
+
+/** Note length of each scale note (the tempo is always quarter-note BPM). */
+export type ScaleDrillNoteValue = 'whole' | 'half' | 'quarter' | 'eighth' | 'triplet' | 'sixteenth';
+export type ScaleDrillDirection = 'upDown' | 'up' | 'down';
+/** What happens after each pass of the scale. */
+export type ScaleDrillThen = 'stop' | 'repeat' | 'halfStep' | 'fourths' | 'fifths';
+
+export type ScaleDrillSettings = {
+  /** Exact starting note (MIDI) — the fret the user picked — or null. */
+  rootMidi: number | null;
+  scale: FretboardScale;
+  noteValue: ScaleDrillNoteValue;
+  direction: ScaleDrillDirection;
+  octaves: 1 | 2;
+  /** Quarter-note BPM. */
+  tempo: number;
+  /** Count-in length in beats (0, 4 or 8 — whole 4/4 bars). */
+  countIn: number;
+  then: ScaleDrillThen;
+  /** A bar of rest between passes (the next start note blinks). */
+  restBar: boolean;
+  /** Metronome click while playing (the count-in always clicks). */
+  click: boolean;
+};
+
 // ─────────────────────────────────────────────────────────────────────────
 // Shared: photos/images + app settings
 // ─────────────────────────────────────────────────────────────────────────
@@ -589,6 +617,8 @@ export type AppSettings = {
   tuner?: TunerSettings;
   /** Fretboard tool preferences (Music Tools). Additive; non-indexed. */
   fretboard?: FretboardSettings;
+  /** Scales drill preferences (Drills & Skills). Additive; non-indexed. */
+  scaleDrill?: ScaleDrillSettings;
   /** Chord-sound (play-along) preferences for the Highway. Additive; non-indexed. */
   chordSounds?: ChordSoundSettings;
   updatedAt: number;

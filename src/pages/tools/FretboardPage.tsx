@@ -4,10 +4,11 @@
 // music logic is in lib/fretboard (tested); the sound is lib/fretboardAudio.
 // Preferences persist in AppSettings.fretboard, like the tuner's.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Fretboard } from '@/components/tools/Fretboard';
+import { Field, FretboardSetup, selectClass } from '@/components/tools/FretboardSetup';
 import { saveSettings, useSettings } from '@/db/repo';
 import { mod12, noteName } from '@/lib/music';
 import {
@@ -15,10 +16,7 @@ import {
   CHORDS,
   DEFAULT_FRETBOARD,
   DEGREE_LABELS,
-  FRETBOARD_INSTRUMENTS,
-  FRET_COUNT_OPTIONS,
   MAJOR_DEGREES,
-  MAX_FRET,
   SCALES,
   degreeColor,
   getFretboardInstrument,
@@ -29,7 +27,6 @@ import {
 import { FretboardSynth } from '@/lib/fretboardAudio';
 import type {
   FretboardChord,
-  FretboardInstrument,
   FretboardScale,
   FretboardSettings,
   FretboardShow,
@@ -40,21 +37,6 @@ const SHOW_LABELS: Record<FretboardShow, string> = {
   chord: 'Chord',
   interval: 'Interval',
 };
-
-const START_FRETS = Array.from({ length: MAX_FRET - 4 }, (_, i) => i); // 0–19
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block min-w-0">
-      <span className="mb-1 block text-[11px] font-medium text-ink-500 dark:text-ink-400">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-const selectClass = 'input h-9 w-full py-0 text-sm';
 
 export function FretboardPage() {
   const settings = useSettings();
@@ -99,80 +81,7 @@ export function FretboardPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="Fretboard" subtitle="Play notes and see scales, chords and intervals." />
 
-      {/* Setup */}
-      <div className="card grid grid-cols-2 gap-3 p-3 sm:grid-cols-3">
-        <Field label="Instrument">
-          <select
-            className={selectClass}
-            value={cfg.instrument}
-            onChange={(e) => save({ instrument: e.target.value as FretboardInstrument })}
-          >
-            {FRETBOARD_INSTRUMENTS.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Hand">
-          <select
-            className={selectClass}
-            value={cfg.hand}
-            onChange={(e) => save({ hand: e.target.value as FretboardSettings['hand'] })}
-          >
-            <option value="right">Right-handed</option>
-            <option value="left">Left-handed</option>
-          </select>
-        </Field>
-        <Field label="Starting fret">
-          <select
-            className={selectClass}
-            value={cfg.startFret}
-            onChange={(e) => save({ startFret: Number(e.target.value) })}
-          >
-            {START_FRETS.map((f) => (
-              <option key={f} value={f}>
-                {f === 0 ? '0 (open)' : f}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Frets shown">
-          <select
-            className={selectClass}
-            value={cfg.fretCount}
-            onChange={(e) => save({ fretCount: Number(e.target.value) })}
-          >
-            {FRET_COUNT_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Note names">
-          <select
-            className={selectClass}
-            value={cfg.preferFlats ? 'flat' : 'sharp'}
-            onChange={(e) => save({ preferFlats: e.target.value === 'flat' })}
-          >
-            <option value="flat">Flats (B♭)</option>
-            <option value="sharp">Sharps (A♯)</option>
-          </select>
-        </Field>
-        <Field label="Display">
-          <select
-            className={selectClass}
-            value={cfg.orientation}
-            onChange={(e) =>
-              save({ orientation: e.target.value as FretboardSettings['orientation'] })
-            }
-          >
-            <option value="portrait">Portrait</option>
-            <option value="landscape">Landscape</option>
-          </select>
-        </Field>
-      </div>
+      <FretboardSetup cfg={cfg} onChange={save} />
 
       {picking && (
         <p className="text-center text-sm font-medium text-accent" role="status">

@@ -20,13 +20,17 @@ shape of a scale or chord across the whole neck.
 1. Open **Tools** and tap **Fretboard**.
 2. At the top, choose your setup:
    - **Instrument**: guitar, ukulele, baritone ukulele, or bass.
-   - **Hand**: right- or left-handed (left-handed mirrors the neck).
    - **Starting fret**: **0 (open)** includes the open strings, or start higher
      up the neck.
    - **Frets shown**: how many frets to show at once.
-   - **Note names**: show notes like B♭ as flats or as sharps (A♯).
-   - **Display**: **Portrait** (the neck runs down the screen, like a chord
-     chart) or **Landscape** (the neck runs across, like tab).
+   - **Hand**: tap **Right** or **Left** (left-handed mirrors the neck).
+   - **Note names**: tap **♭** to name notes as flats (B♭) or **♯** for sharps
+     (A♯).
+   - **Display**: tap the tall rectangle for portrait (the neck runs down the
+     screen, like a chord chart) or the wide one for landscape (the neck runs
+     across, like tab).
+
+   The scale drill uses the same setup, so you only set it once.
 3. Tap and hold any fret to hear that note.
 
 ## Highlight a scale, chord, or intervals
@@ -52,5 +56,6 @@ colours.
 
 ## Related guides
 
+- [Practise scales with a metronome](/help/practise-scales)
 - [Tune your instrument](/help/use-the-tuner)
 - [Browse chord diagrams](/help/browse-chord-diagrams)

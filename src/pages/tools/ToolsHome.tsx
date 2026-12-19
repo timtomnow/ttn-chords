@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, Gauge, Grid3x3, Guitar, Mic } from 'lucide-react';
+import { ChevronRight, Dumbbell, Gauge, Grid3x3, Guitar, Mic } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 const TOOLS = [
@@ -26,6 +26,12 @@ const TOOLS = [
     icon: Guitar,
     title: 'Fretboard',
     desc: 'Play notes on a guitar, ukulele or bass neck and see scales, chords and intervals.',
+  },
+  {
+    to: 'drills',
+    icon: Dumbbell,
+    title: 'Drills & Skills',
+    desc: 'Guided practice exercises that play along with you — starting with scales.',
   },
 ];
 

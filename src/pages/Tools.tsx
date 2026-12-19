@@ -4,6 +4,8 @@ import { MetronomePage } from './tools/MetronomePage';
 import { TunerPage } from './tools/TunerPage';
 import { ChordDiagramsPage } from './tools/ChordDiagramsPage';
 import { FretboardPage } from './tools/FretboardPage';
+import { DrillsHome } from './tools/DrillsHome';
+import { ScaleDrillPage } from './tools/ScaleDrillPage';
 
 export function Tools() {
   return (
@@ -13,6 +15,8 @@ export function Tools() {
       <Route path="tuner" element={<TunerPage />} />
       <Route path="diagrams" element={<ChordDiagramsPage />} />
       <Route path="fretboard" element={<FretboardPage />} />
+      <Route path="drills" element={<DrillsHome />} />
+      <Route path="drills/scales" element={<ScaleDrillPage />} />
     </Routes>
   );
 }
