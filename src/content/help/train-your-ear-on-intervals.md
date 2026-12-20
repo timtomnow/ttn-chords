@@ -76,3 +76,4 @@ with the right answer and, where you missed one, what you answered. Tap
 
 - [Practise scales with a metronome](/help/practise-scales)
 - [Practice on the fretboard](/help/use-the-fretboard)
+- [Train your ear on chord progressions](/help/train-your-ear-on-progressions)

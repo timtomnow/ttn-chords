@@ -1,6 +1,7 @@
 // A round interval button ("3", "b7", "8"…) coloured by degree when chosen.
 // Used by the Fretboard tool's interval picker and the Interval training quiz
-// (both its settings menu and its answer list).
+// (both its settings menu and its answer list), and the Chord progressions
+// quiz's chord picker (labelled with numerals, coloured by the chord's root).
 
 import { degreeColor } from '@/lib/fretboard';
 import { intervalLabel } from '@/lib/intervalQuiz';

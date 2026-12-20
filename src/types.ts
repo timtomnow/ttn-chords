@@ -578,6 +578,37 @@ export type IntervalQuizSettings = {
   fretMax: number;
 };
 
+// Drills & Skills → Chord progressions: hear a progression in a major key and
+// name its chords as Roman numerals.
+
+/** A diatonic major-key triad as a Roman numeral (upper case = major). */
+export type Numeral = 'I' | 'ii' | 'iii' | 'IV' | 'V' | 'vi';
+
+export type ProgressionQuizSettings = {
+  /** Number of questions in a quiz. */
+  questions: number;
+  /** Well-known progressions, or random ones built from the chosen chords. */
+  source: 'common' | 'random';
+  /** Random mode: chords per progression. */
+  length: number;
+  /** Common mode: only progressions of this length; 0 = any length. */
+  commonLength: number;
+  /** Chords that may appear (I is always included). */
+  chords: Numeral[];
+  /** Every progression starts on I (given, not asked), to set the key. */
+  startOnTonic: boolean;
+  /** Beats each chord lasts; it's strummed on every beat. */
+  beatsPerChord: number;
+  /** Quarter-note BPM. */
+  tempo: number;
+  /** Random easy key for the instrument, any of the 12 keys, or one fixed key. */
+  keyMode: 'easy' | 'all' | 'fixed';
+  /** Fixed-key mode: the tonic pitch class (C = 0). */
+  fixedKey: number;
+  /** Show the chord shapes on the fretboard while it plays, or only once answered. */
+  showShapes: 'reveal' | 'always';
+};
+
 // ─────────────────────────────────────────────────────────────────────────
 // Shared: photos/images + app settings
 // ─────────────────────────────────────────────────────────────────────────
@@ -642,6 +673,8 @@ export type AppSettings = {
   scaleDrill?: ScaleDrillSettings;
   /** Interval training quiz preferences (Drills & Skills). Additive; non-indexed. */
   intervalQuiz?: IntervalQuizSettings;
+  /** Chord progression quiz preferences (Drills & Skills). Additive; non-indexed. */
+  progressionQuiz?: ProgressionQuizSettings;
   /** Chord-sound (play-along) preferences for the Highway. Additive; non-indexed. */
   chordSounds?: ChordSoundSettings;
   updatedAt: number;

@@ -7,6 +7,7 @@ import { FretboardPage } from './tools/FretboardPage';
 import { DrillsHome } from './tools/DrillsHome';
 import { ScaleDrillPage } from './tools/ScaleDrillPage';
 import { IntervalQuizPage } from './tools/IntervalQuizPage';
+import { ProgressionQuizPage } from './tools/ProgressionQuizPage';
 
 export function Tools() {
   return (
@@ -19,6 +20,7 @@ export function Tools() {
       <Route path="drills" element={<DrillsHome />} />
       <Route path="drills/scales" element={<ScaleDrillPage />} />
       <Route path="drills/intervals" element={<IntervalQuizPage />} />
+      <Route path="drills/progressions" element={<ProgressionQuizPage />} />
     </Routes>
   );
 }

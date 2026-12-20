@@ -51,15 +51,16 @@ export class FretboardSynth {
   }
 
   /** Build a plucked voice that starts at audio time `t`. */
-  private voice(ctx: AudioContext, midi: number, t: number): Voice {
+  private voice(ctx: AudioContext, midi: number, t: number, level = 1): Voice {
     const f = midiToHz(midi);
+    const peak = PEAK * level;
 
     const gain = ctx.createGain();
     gain.gain.value = 0;
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(PEAK, t + 0.005);
+    gain.gain.linearRampToValueAtTime(peak, t + 0.005);
     // Quick pluck decay to a body level, then a slow string-like fade.
-    gain.gain.setTargetAtTime(PEAK * 0.45, t + 0.005, 0.12);
+    gain.gain.setTargetAtTime(peak * 0.45, t + 0.005, 0.12);
     gain.gain.setTargetAtTime(0, t + 0.4, HOLD_FADE_S);
 
     // Bright attack that mellows, like a plucked string.
@@ -115,11 +116,12 @@ export class FretboardSynth {
   /**
    * Schedule a whole note ahead of time: starts at audio time `when`, released
    * after `duration` seconds. Used by the drills, which queue notes slightly
-   * ahead on the metronome's clock.
+   * ahead on the metronome's clock. `level` (0–1) scales the loudness — e.g.
+   * a softer strum on the off-beats.
    */
-  playAt(midi: number, when: number, duration: number): void {
+  playAt(midi: number, when: number, duration: number, level = 1): void {
     const ctx = this.ensure();
-    const v = this.voice(ctx, midi, when);
+    const v = this.voice(ctx, midi, when, level);
     const off = when + Math.max(0.05, duration);
     v.gain.gain.setTargetAtTime(0, off, RELEASE_S);
     for (const o of v.oscs) o.stop(off + RELEASE_S * 8);

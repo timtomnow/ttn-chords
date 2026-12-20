@@ -117,6 +117,11 @@ src/
                    passes padded to bars, rest bars, key cycling) (tested)
     intervalQuiz.ts Drills & Skills → Interval training: interval names,
                    random question generation (root + target on the neck) (tested)
+    progressionQuiz.ts Drills & Skills → Chord progressions: Roman numerals,
+                   common progressions, question generation (tested)
+    fretboardVoicing.ts playable major/minor chord shapes per fretboard
+                   instrument (library open shapes → standard barres; bass
+                   triads) (tested)
     chordpro.ts    ChordPro parse/serialize (Phase 2)
     help.ts        in-app Help loader (inlines content/help/*.md, ToC, slugs)
   content/help/    user-facing how-to guides (Markdown + frontmatter; ttn-docs)

@@ -3,7 +3,7 @@
 // note (highlight colour, root border, name), and reports press/release so the
 // page can play sound. Pressing shows immediately (local pressed state). A
 // drill can also light notes as if pressed (`active`) and make the next note
-// blink (`cue`).
+// blink (`cue`), and a quiz can draw one chord shape (`shape`).
 //
 // Layout conventions (mirror-image for left-handed):
 //   portrait  — strings are columns (thickest on the left for right-handed), the
@@ -44,6 +44,12 @@ export type FretboardProps = {
   /** Exact-pitch marks (MIDI → mark) that override the scale colouring — the
    *  interval quiz's root, the player's pick, and the right/wrong reveal. */
   marks?: ReadonlyMap<number, NoteMark>;
+  /** One chord shape to draw — a fret per string, null = string not played
+   *  (marked × at the nut) — coloured by degree above `shapeRoot`. When set,
+   *  only the shape's notes are lit (not every position of its notes). */
+  shape?: (number | null)[] | null;
+  /** Root pitch class of `shape` (its notes are coloured relative to this). */
+  shapeRoot?: number | null;
   onPress: (pointerId: number, midi: number) => void;
   onRelease: (pointerId: number) => void;
 };
@@ -102,7 +108,16 @@ export function Fretboard(props: FretboardProps) {
     const midi = noteAtFret(strings[si], fret);
     const pc = mod12(midi);
     const mark = props.marks?.get(midi);
-    const degree = mark ? null : degreeOf(pc, props.root, props.steps);
+    const shape = props.shape ?? null;
+    const degree = shape
+      ? shape[si] === fret
+        ? mod12(pc - (props.shapeRoot ?? pc))
+        : null
+      : mark
+        ? null
+        : degreeOf(pc, props.root, props.steps);
+    const muted = !!shape && fret === 0 && shape[si] === null;
+    const plain = props.root === null && !props.marks && !shape;
     const lit = degree !== null || (!!mark && mark !== 'selected');
     const isRoot = degree === 0 || mark === 'root' || mark === 'correct';
     const isSelected = mark === 'selected';
@@ -111,8 +126,7 @@ export function Fretboard(props: FretboardProps) {
     const isPressed = pressed.has(key) || !!props.active?.has(midi);
     const isCue = props.cue === midi && !isPressed;
     const name = noteName(pc, props.preferFlats);
-    const showName =
-      props.showNames && ((props.root === null && !props.marks) || lit || isSelected);
+    const showName = props.showNames && (plain || lit || isSelected);
     const open = fret === 0;
     const thick = stringPx(strings[si]);
 
@@ -168,11 +182,17 @@ export function Fretboard(props: FretboardProps) {
         <span
           className={[
             'relative z-[1] flex items-center justify-center rounded-full text-[11px] font-semibold leading-none transition-transform duration-75',
-            lit || isSelected ? 'h-9 w-9 text-white shadow' : showName ? 'h-8 w-8' : 'h-3.5 w-3.5',
+            lit || isSelected
+              ? 'h-9 w-9 text-white shadow'
+              : muted
+                ? 'h-6 w-6 text-sm text-stone-300'
+                : showName
+                  ? 'h-8 w-8'
+                  : 'h-3.5 w-3.5',
             isSelected ? 'bg-accent text-accent-fg ring-[3px] ring-white ring-offset-2 ring-offset-black' : '',
-            !lit && !isSelected && showName ? 'bg-stone-100 text-stone-800' : '',
-            !lit && !isSelected && !showName
-              ? props.root === null && !props.marks
+            !lit && !isSelected && showName && !muted ? 'bg-stone-100 text-stone-800' : '',
+            !lit && !isSelected && !showName && !muted
+              ? plain
                 ? 'bg-stone-100/40'
                 : 'bg-stone-500/30'
               : '',
@@ -188,7 +208,7 @@ export function Fretboard(props: FretboardProps) {
                 : undefined
           }
         >
-          {showName ? name : null}
+          {muted ? '×' : showName ? name : null}
         </span>
       </button>
     );
