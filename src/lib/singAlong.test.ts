@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySingAlong, canResingLine, lyricWords, singTokens, type SingTap } from './singAlong';
+import { applySingAlong, canResingLine, captureTaps, lyricWords, singTokens, type SingTap } from './singAlong';
 import { beatsToNumber } from './timeline';
 import type { ChordEvent, Section } from '@/types';
 
@@ -67,11 +67,34 @@ describe('applySingAlong — parts', () => {
     expect(sections[0].lines[0].events.find((e) => e.chord === 'G')).toBeDefined();
   });
 
-  it('forces simultaneous taps apart and replaces only tapped lines', () => {
+  it('pins only words on the grid; fast words in between are passed over', () => {
+    // Four sixteenth-note words from beat 1, then a word on beat 2.
+    const ss = [sec([['quick little run of words', []]])];
+    const { sections, tagged } = applySingAlong(ss, tapAll(ss, { sectionIndices: [0] }, [0, 0.25, 0.5, 0.75, 1]), tsOf, 'parts');
+    expect(tagged).toBe(3);
+    expect(anchors(sections[0])).toEqual([[0, 0, 0], [0, 13, 0.5], [0, 20, 1]]);
+    // At 1/16 every one of them is pinned.
+    expect(applySingAlong(ss, tapAll(ss, { sectionIndices: [0] }, [0, 0.25, 0.5, 0.75, 1]), tsOf, 'parts', 16).tagged).toBe(5);
+  });
+
+  it('two taps on one grid line: the closer keeps it; only tapped lines are replaced', () => {
     const ss = [sec([['a b', [ev('', 9, 0)]], ['keep me', [ev('', 12, 0)]]])];
-    const taps = singTokens(ss, { sectionIndices: [0] }).slice(0, 2).map((token) => ({ token, pos: 0 }));
+    const taps = singTokens(ss, { sectionIndices: [0] })
+      .slice(0, 2)
+      .map((token, i) => ({ token, pos: [0.1, 0.02][i] }));
     const { sections } = applySingAlong(ss, taps, tsOf, 'parts');
-    expect(anchors(sections[0])).toEqual([[0, 0, 0], [0, 2, 0.25], [1, 0, 12]]);
+    expect(anchors(sections[0])).toEqual([[0, 2, 0], [1, 0, 12]]);
+  });
+});
+
+describe('captureTaps', () => {
+  it('captures within 30% of a step, passes over the rest', () => {
+    expect(captureTaps([0.1, 0.25, 0.62, 1.2], 8)).toEqual([
+      { ref: 0, beat: 0 },
+      { ref: 0.5, beat: undefined },
+      { ref: 0.5, beat: 0.5 },
+      { ref: 1, beat: undefined },
+    ]);
   });
 });
 

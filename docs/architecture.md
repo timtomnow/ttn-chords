@@ -172,7 +172,9 @@ place on the beat grid. **Sing along** (`pages/songs/SingAlong.tsx`,
 `lib/singAlong.ts`) is the fast path for that: after a one-bar metronome
 count-in you sing the chosen parts (or re-sing one line) and tap once per word —
 words split on spaces *and* hyphens, so "hey-ey-ey" is three taps. Taps read
-the metronome clock, are snapped to 1/8, and become lyric anchors; a part's
+the metronome clock; only taps within 30% of a step of the chosen capture grid
+(1/4 · 1/8 · 1/16, default 1/8) become lyric anchors — words tapped between
+grid lines are passed over and estimated by the layout, as in manual tagging; a part's
 beat 0 is the bar of its first word (count-in taps = pickup), shifted by whole
 bars to agree with any chords already timed; a re-sung line keeps its start
 beat. Anchors are replaced only on lines that got taps. *Chords* mode: select a beat (click a dot / arrow keys),

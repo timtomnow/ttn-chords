@@ -144,14 +144,16 @@ function Tagger({ song }: { song: Song }) {
     setMessage(null);
   }
 
-  function applyTake(taps: SingTap[], takeMode: 'parts' | 'line') {
+  function applyTake(taps: SingTap[], takeMode: 'parts' | 'line', grid: number) {
     setSingScope(null);
     if (!taps.length) return;
-    const r = applySingAlong(working, taps, tsOf, takeMode);
+    const r = applySingAlong(working, taps, tsOf, takeMode, grid);
     setHistory((h) => [...h, { sections: working, cursor, sel }]);
     setWorking(r.sections);
     const parts = [...new Set(taps.map((t) => t.token.sectionIndex))].map((i) => labelOf(working[i]));
-    setMessage(`Tagged ${r.tagged} words in ${parts.join(', ')} — check them below and tap to fix.`);
+    setMessage(
+      `Pinned ${r.tagged} of ${taps.length} words to 1/${grid} notes in ${parts.join(', ')} — the rest sit between them. Check below and tap to fix.`,
+    );
   }
 
   function undo() {

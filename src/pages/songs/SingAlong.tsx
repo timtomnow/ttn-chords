@@ -3,7 +3,8 @@
 // tap (Space / B / F, or the big pad) as you start each word. Each tap reads
 // the metronome's clock, so timing is exact; slowing the tempo doesn't change
 // the result because it's measured in beats. Taps during the count-in are
-// allowed — that's a pickup. The host turns the taps into lyric anchors with
+// allowed — that's a pickup. Only taps landing on the chosen capture grid
+// (1/4 · 1/8 · 1/16) pin their word; the rest are passed over. The host turns the taps into lyric anchors with
 // lib/singAlong.ts `applySingAlong` and the user fixes details by hand.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,13 +39,15 @@ export function SingAlong({
   ts: TimeSignature;
   initialTempo: number;
   /** Called with the taps so far (all words, or fewer when stopped early). */
-  onApply: (taps: SingTap[], mode: 'parts' | 'line') => void;
+  onApply: (taps: SingTap[], mode: 'parts' | 'line', grid: number) => void;
   onCancel: () => void;
 }) {
   const settings = useSettings();
   const [phase, setPhase] = useState<Phase>('setup');
   const [tempo, setTempo] = useState(() => clampTempo(initialTempo));
   const [sound, setSound] = useState(true);
+  // Capture grid as a note denominator; default eighths.
+  const [grid, setGrid] = useState(8);
   const [picked, setPicked] = useState<number[]>(() =>
     sections.map((s, i) => (s.lines.some((l) => lyricWords(l.lyric).length) ? i : -1)).filter((i) => i >= 0),
   );
@@ -74,8 +77,8 @@ export function SingAlong({
   const mode = scope.kind === 'line' ? 'line' : 'parts';
   const finish = useCallback(() => {
     metro.stop();
-    onApply(taps.current, mode);
-  }, [metro, onApply, mode]);
+    onApply(taps.current, mode, grid);
+  }, [metro, onApply, mode, grid]);
 
   const tap = useCallback(() => {
     if (phase !== 'countin' && phase !== 'recording') return;
@@ -150,8 +153,9 @@ export function SingAlong({
         <p className="text-sm text-ink-600 dark:text-ink-300">
           After a one-bar count-in, sing or speak the lyric in time and tap{' '}
           <strong>Space</strong> (or the big pad) as you start each word. Hyphenated words are
-          separate taps (<em>hey-ey-ey</em> = 3). Sing a pickup during the count-in. You can fix
-          anything afterwards.
+          separate taps (<em>hey-ey-ey</em> = 3). Sing a pickup during the count-in. Only words
+          that land on the capture grid get pinned; quicker words in between are placed between
+          them. You can fix anything afterwards.
         </p>
 
         {line ? (
@@ -203,6 +207,21 @@ export function SingAlong({
               numberClassName="w-14 text-center text-lg font-semibold tabular-nums"
               ariaLabel="Sing-along tempo"
             />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="label">Capture</span>
+            <div className="flex gap-1">
+              {[4, 8, 16].map((g) => (
+                <button
+                  key={g}
+                  className={grid === g ? 'btn-primary px-2 py-1 text-xs' : 'btn-secondary px-2 py-1 text-xs'}
+                  onClick={() => setGrid(g)}
+                  title={`Pin words that land on a 1/${g} note`}
+                >
+                  1/{g}
+                </button>
+              ))}
+            </div>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
