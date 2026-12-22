@@ -66,13 +66,24 @@ function BeatScrollView(props: PerformanceViewProps) {
 
   const header = (
     <div className="flex flex-wrap items-center justify-end gap-2 text-[0.7rem] text-ink-500">
-      {!timed && <span>No beats yet — bar lines and dots appear once chords are beat-tagged.</span>}
+      {!timed && <span>No beats yet — bar lines and dots appear once the song is beat-tagged.</span>}
+      {!timed && (
+        <button
+          type="button"
+          className="btn-ghost px-2 py-1 text-xs"
+          onClick={() => navigate(`/songs/${song.id}/tag${q}`)}
+          title="Play along and tap as each chord lands"
+        >
+          <Tags size={14} /> Play-along tagging
+        </button>
+      )}
       <button
         type="button"
         className="btn-ghost px-2 py-1 text-xs"
-        onClick={() => navigate(`/songs/${song.id}/${timed ? 'tag-lyrics' : 'tag'}${q}`)}
+        onClick={() => navigate(`/songs/${song.id}/tag-grid${q}`)}
+        title="Tap lyric syllables onto beats, then drop chords on beats"
       >
-        <Tags size={14} /> {timed ? 'Tag lyric beats' : 'Tag beats'}
+        <Tags size={14} /> Tag beats &amp; chords
       </button>
     </div>
   );

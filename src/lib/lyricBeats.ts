@@ -7,8 +7,9 @@
 // interrupts the sound (`chordCues.isTimingDot`). `lib/beatRow.ts` uses anchors
 // as exact fix points for the beat dots.
 //
-// Workflow: chords are beat-tagged first; then you read through the lyric and
-// tap each syllable that lands on a beat. Each tap takes the "cursor" beat — the
+// Workflow: read through the lyric and tap each syllable that lands on a beat —
+// before or after the chords are tagged (lyrics-first is how a pasted lyric gets
+// timing for chord tagging). Each tap takes the "cursor" beat — the
 // step after the previous tap — provided that beat fits between the timed
 // events around the tapped syllable; otherwise it takes the first step after
 // the timed event just before it. Steps already owned by a chord are skipped.
@@ -75,7 +76,7 @@ export function placeLyricBeat(
   if (cursor !== null && cursor > lo + EPS && cursor < hi - EPS) beat = cursor;
   else if (prev) beat = prev.beat + step;
   else if (next) beat = next.beat - step; // a pickup before the first timed beat
-  else return { ok: false, error: 'Tag the chord beats first.' };
+  else beat = cursor ?? 0; // nothing timed yet: start at bar 1 (or where Skip moved to)
 
   if (beat < -EPS || beat > hi - EPS) {
     return {

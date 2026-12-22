@@ -162,11 +162,21 @@ x/4, eighth in x/8) into the chord row. `lib/beatRow.ts` lays it out: timed,
 anchored events (chords and lyric anchors) are exact (column, beat) fix points;
 other beats are interpolated between them; the lyric is only ever padded where
 the row can't physically fit. Each line's span runs from its first timed event
-to the next line's, so a pickup and a held chord show. **Tag lyric beats**
-(`/songs/:id/tag-lyrics`) adds lyric anchors by tapping syllables in order,
-previewed with the same layout. Known gaps: re-running Tag beats or Space
-treats lyric anchors as ordinary rhythm events, and the Highway splits lyric
-packets at them.
+to the next line's, so a pickup and a held chord show.
+
+**Tag beats & chords** (`/songs/:id/tag-grid`, `pages/songs/TagGrid.tsx`) puts
+timing and chords onto a pasted lyric, previewed with the same layout. *Lyrics*
+mode: tap syllables in order to pin them to successive beats as lyric anchors
+(`lib/lyricBeats.ts`) — works on a song with no chords, and gives every line its
+place on the beat grid. *Chords* mode: select a beat (click a dot / arrow keys),
+tap a palette chord (or 1–9); `lib/chordTagging.ts` puts it on the line whose
+span holds the beat, at the anchored syllable's column or the layout's
+estimate. **Patterns** (`Song.chordPatterns`, bar-grid syntax) fill a part from
+the selected beat to its end, replacing chords in that range. A chord placed on
+an anchored beat keeps the anchor (ChordPro `[@4][D@4]the`), so removing the
+chord brings the dot back. Known gaps: re-running Tag beats or Space treats
+lyric anchors as ordinary rhythm events, and the Highway splits lyric packets
+at them.
 
 ### 5.2 Rhythm patterns
 A **custom model**: strum direction (down/up/mute/accent) has no standard in

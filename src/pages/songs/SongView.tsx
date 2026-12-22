@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MoveHorizontal, Minus, Pencil, Play, Plus } from 'lucide-react';
+import { ArrowLeft, ListMusic, Minus, MoveHorizontal, Pencil, Play, Plus } from 'lucide-react';
 import {
   useSongwriterMode,
   useIsOwnedSong,
@@ -90,6 +90,15 @@ function View({ song }: { song: Song }) {
                 title="Tag beats by playing along"
               >
                 <MoveHorizontal size={15} /> Tag beats
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() =>
+                  navigate(diffId ? `tag-grid?d=${encodeURIComponent(diffId)}` : 'tag-grid')
+                }
+                title="Tap lyric syllables onto beats, then drop chords on beats"
+              >
+                <ListMusic size={15} /> Beats &amp; chords
               </button>
             </>
           )}

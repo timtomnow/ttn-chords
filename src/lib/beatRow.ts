@@ -38,8 +38,15 @@ export const BAR_LINE = '|';
 export type BeatRowSegment =
   | { kind: 'gap'; text: string }
   | { kind: 'bar'; text: string }
-  | { kind: 'dot'; text: string }
-  | { kind: 'chord'; text: string; /** The stored (untransposed) symbol. */ chord: string };
+  | { kind: 'dot'; text: string; /** Section-relative beat this dot stands for. */ beat: number }
+  | {
+      kind: 'chord';
+      text: string;
+      /** The stored (untransposed) symbol. */
+      chord: string;
+      /** Section-relative beat, when the chord is timed. */
+      beat?: number;
+    };
 
 export type BeatLineLayout = {
   row: BeatRowSegment[];
@@ -90,25 +97,28 @@ type Token = {
 };
 
 /**
- * Lay out one line whose span on the section's beat axis is [start, end).
- * Returns null when the line carries no timing at all (render it plainly).
+ * Estimated lyric column for a section-relative beat on one line whose span is
+ * [start, end): linear between the line's fix points (timed events anchored to
+ * a lyric column), CELL columns per step beyond them. Shared by the layout and
+ * by chord placement (`lib/chordTagging.ts`), so a chord dropped on an
+ * un-anchored beat lands where its dot was drawn.
  */
-export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null {
-  const { start, end, step, barBeats, display } = opts;
-  if (!line.events.some((e) => e.beat)) return null;
-
+export function makeInterp(
+  line: Line,
+  start: number,
+  end: number,
+  step: number,
+): (beat: number) => number {
   const lyric = line.lyric;
   const L = lyric.length;
   const col = (e: ChordEvent) => Math.min(Math.max(e.charIndex ?? 0, 0), L);
-  const beatOf = (e: ChordEvent) => (e.beat ? beatsToNumber(e.beat) : undefined);
-  const isChord = (e: ChordEvent) => e.chord.trim().length > 0;
 
   // ── Fix points: timed events anchored to a real lyric column ──
   const fixes: { col: number; beat: number }[] = [];
   if (lyric.trim()) {
     const raw = line.events
       .filter((e) => e.beat && e.charIndex !== undefined)
-      .map((e) => ({ col: col(e), beat: beatOf(e) as number }))
+      .map((e) => ({ col: col(e), beat: beatsToNumber(e.beat!) }))
       .sort((a, b) => a.beat - b.beat || a.col - b.col);
     for (const p of raw) {
       const last = fixes[fixes.length - 1];
@@ -118,7 +128,7 @@ export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null
   }
 
   const lyricEnd = lyric.trimEnd().length;
-  function interp(b: number): number {
+  return (b: number): number => {
     if (!fixes.length) return ((b - start) / step) * CELL;
     const first = fixes[0];
     if (b <= first.beat) {
@@ -137,7 +147,24 @@ export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null
     if (end <= last.beat + EPS) return last.col + ((b - last.beat) / step) * CELL;
     const endCol = Math.max(lyricEnd, last.col + ((end - last.beat) / step) * CELL);
     return last.col + ((b - last.beat) / (end - last.beat)) * (endCol - last.col);
-  }
+  };
+}
+
+/**
+ * Lay out one line whose span on the section's beat axis is [start, end).
+ * Returns null when the line carries no timing at all (render it plainly).
+ */
+export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null {
+  const { start, end, step, barBeats, display } = opts;
+  if (!line.events.some((e) => e.beat)) return null;
+
+  const lyric = line.lyric;
+  const L = lyric.length;
+  const col = (e: ChordEvent) => Math.min(Math.max(e.charIndex ?? 0, 0), L);
+  const beatOf = (e: ChordEvent) => (e.beat ? beatsToNumber(e.beat) : undefined);
+  const isChord = (e: ChordEvent) => e.chord.trim().length > 0;
+
+  const interp = makeInterp(line, start, end, step);
 
   const isDownbeat = (b: number) => onGrid(b, barBeats);
   const tokens: Token[] = [];
@@ -147,7 +174,7 @@ export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null
   const chords = line.events.filter(isChord);
   chords.forEach((e, i) => {
     const b = beatOf(e);
-    const glyph: BeatRowSegment = { kind: 'chord', text: display(e.chord), chord: e.chord };
+    const glyph: BeatRowSegment = { kind: 'chord', text: display(e.chord), chord: e.chord, beat: b };
     const anchored = e.charIndex !== undefined && anchoredLyric;
     let pos: number;
     if (anchored) pos = col(e);
@@ -174,7 +201,7 @@ export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null
       anchored: Boolean(anchor),
       prefixBar: isDownbeat(b),
       beat: b,
-      glyph: { kind: 'dot', text: BEAT_DOT },
+      glyph: { kind: 'dot', text: BEAT_DOT, beat: b },
     });
   }
 
@@ -256,12 +283,46 @@ export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null
   return { row, lyric: outL, lyricCols: cols };
 }
 
+/** A timed line's span on its section's beat axis: [start, end). */
+export type LineSpan = { start: number; end: number };
+
 /**
- * Lay out every line of one section (a single pass). Each timed line's span runs
- * from its first timed event to the next timed line's first event; the first
- * timed line starts at beat 0 (so a pickup bar shows), the last ends at the
- * section's length (its last event's bar, rounded up). Untimed lines map to null.
+ * Where each line sits on the section's beat axis. A timed line runs from its
+ * first timed event to the next timed line's first event; the first timed line
+ * starts at beat 0 (so a pickup bar shows), the last ends at the section's
+ * length (its last event's bar, rounded up). Untimed lines are absent.
  */
+export function lineSpans(section: Section, ts: TimeSignature): Map<string, LineSpan> {
+  const out = new Map<string, LineSpan>();
+  const firsts = section.lines.map((l) => {
+    const bs = l.events.filter((e) => e.beat).map((e) => beatsToNumber(e.beat!));
+    return bs.length ? Math.min(...bs) : undefined;
+  });
+  const end = sectionEnd(section, ts);
+
+  let seenTimed = false;
+  section.lines.forEach((line, i) => {
+    const first = firsts[i];
+    if (first === undefined) return;
+    const start = seenTimed ? first : 0;
+    seenTimed = true;
+    const nextFirst = firsts.slice(i + 1).find((b) => b !== undefined);
+    out.set(line.id, { start, end: Math.max(start, nextFirst ?? end) });
+  });
+  return out;
+}
+
+/** A section's single-pass length: its last timed event's bar, rounded up. */
+export function sectionEnd(section: Section, ts: TimeSignature): number {
+  const barBeats = quarterBeatsPerBar(ts);
+  const all = section.lines.flatMap((l) =>
+    l.events.filter((e) => e.beat).map((e) => beatsToNumber(e.beat!)),
+  );
+  const maxBeat = all.length ? Math.max(...all) : 0;
+  return Math.max(1, Math.ceil((maxBeat + EPS) / barBeats)) * barBeats;
+}
+
+/** Lay out every line of one section (see `lineSpans`). Untimed lines map to null. */
 export function layoutSectionBeats(
   section: Section,
   ts: TimeSignature,
@@ -270,29 +331,10 @@ export function layoutSectionBeats(
   const out = new Map<string, BeatLineLayout | null>();
   const step = beatStep(ts);
   const barBeats = quarterBeatsPerBar(ts);
-
-  const firsts = section.lines.map((l) => {
-    const bs = l.events.filter((e) => e.beat).map((e) => beatsToNumber(e.beat!));
-    return bs.length ? Math.min(...bs) : undefined;
-  });
-  const allBeats = section.lines.flatMap((l) =>
-    l.events.filter((e) => e.beat).map((e) => beatsToNumber(e.beat!)),
-  );
-  const maxBeat = allBeats.length ? Math.max(...allBeats) : 0;
-  const passEnd = Math.max(1, Math.ceil((maxBeat + EPS) / barBeats)) * barBeats;
-
-  let seenTimed = false;
-  section.lines.forEach((line, i) => {
-    const first = firsts[i];
-    if (first === undefined) {
-      out.set(line.id, null);
-      return;
-    }
-    const start = seenTimed ? first : 0;
-    seenTimed = true;
-    const nextFirst = firsts.slice(i + 1).find((b) => b !== undefined);
-    const end = Math.max(start, nextFirst ?? passEnd);
-    out.set(line.id, layoutBeatLine(line, { start, end, step, barBeats, display }));
-  });
+  const spans = lineSpans(section, ts);
+  for (const line of section.lines) {
+    const span = spans.get(line.id);
+    out.set(line.id, span ? layoutBeatLine(line, { ...span, step, barBeats, display }) : null);
+  }
   return out;
 }

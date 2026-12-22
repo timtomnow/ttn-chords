@@ -33,6 +33,9 @@
  */
 export type Beats = { n: number; d: number };
 
+/** A named, reusable chord progression in bar-grid syntax (see Song.chordPatterns). */
+export type ChordPattern = { id: string; name: string; grid: string };
+
 /** A time signature, e.g. 4/4 -> { beats: 4, unit: 4 }. */
 export type TimeSignature = { beats: number; unit: number };
 
@@ -235,6 +238,13 @@ export type Song = {
   sourceUrl?: string;
 
   notes?: string;
+  /**
+   * Named chord progressions ("A", "B", …) written in bar-grid syntax
+   * (`| G | D | Em | C |`, see lib/chordGrid.ts), used by the chord tagger to
+   * fill a part from a beat. Authoring aid only: the chords they place are
+   * ordinary events. Optional/additive (lives in the cloud `content` JSON).
+   */
+  chordPatterns?: ChordPattern[];
   /** User-controlled ordering in the library. */
   order: number;
   createdAt: number;

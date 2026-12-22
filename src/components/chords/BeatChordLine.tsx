@@ -12,8 +12,14 @@ export function BeatChordLine({
   onChordClick,
   renderLyricChar,
   className = 'text-sm',
+  onBeatClick,
+  selectedBeat,
 }: {
   layout: BeatLineLayout;
+  /** Make beats selectable (chord tagging): dots and timed chords call this. */
+  onBeatClick?: (beat: number) => void;
+  /** Beat to highlight as selected (section-relative). */
+  selectedBeat?: number;
   /** Text size (defaults to the plain ChordLine's `text-sm`). */
   className?: string;
   onChordClick?: ChordClick;
@@ -34,13 +40,36 @@ export function BeatChordLine({
                 </span>
               );
             case 'dot':
-              return (
+            case 'chord': {
+              const beat = seg.beat;
+              if (onBeatClick && beat !== undefined) {
+                const selected = selectedBeat !== undefined && Math.abs(selectedBeat - beat) < 1e-6;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    data-beat={beat}
+                    onClick={() => onBeatClick(beat)}
+                    className={`rounded-sm ${
+                      selected
+                        ? 'bg-accent text-accent-fg'
+                        : seg.kind === 'dot'
+                          ? 'font-normal text-ink-400 hover:bg-accent/15 dark:text-ink-500'
+                          : 'hover:bg-accent/15'
+                    }`}
+                  >
+                    {seg.text}
+                  </button>
+                );
+              }
+              return seg.kind === 'dot' ? (
                 <span key={i} className="font-normal text-ink-300 dark:text-ink-600">
                   {seg.text}
                 </span>
+              ) : (
+                <ClickableChord key={i} chord={seg.text} onClick={onChordClick} />
               );
-            case 'chord':
-              return <ClickableChord key={i} chord={seg.text} onClick={onChordClick} />;
+            }
           }
         })}
         {layout.row.length === 0 && ' '}

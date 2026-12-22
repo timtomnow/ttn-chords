@@ -45,6 +45,12 @@ describe('placeLyricBeat', () => {
     expect(placeLyricBeat(s, 0, 0, null, 1)).toMatchObject({ ok: true, beat: 3 });
   });
 
+  it('with nothing timed, starts at the cursor (or beat 0)', () => {
+    const s = sec([['plain words here', []]]);
+    expect(placeLyricBeat(s, 0, 0, null, 1)).toMatchObject({ ok: true, beat: 0 });
+    expect(placeLyricBeat(s, 0, 0, 3, 1)).toMatchObject({ ok: true, beat: 3 });
+  });
+
   it('works across lines (previous timed event can be on an earlier line)', () => {
     const s = sec([['one', [ev('G', 0, 0)]], ['two three', [ev('C', 4, 4)]]]);
     expect(placeLyricBeat(s, 1, 0, null, 1)).toMatchObject({ ok: true, beat: 1 });

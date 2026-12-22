@@ -111,8 +111,10 @@ src/
     timeline.ts    flatten per-section beats → one absolute beat timeline (Phase 12)
     beatRow.ts     chord row with bar lines + beat dots for the Beats view
                    (interpolates between chords / lyric anchors) (tested)
-    lyricBeats.ts  Tag lyric beats: pin syllables to beats as empty-chord
-                   "lyric anchor" events (tested)
+    lyricBeats.ts  Tag beats & chords (Lyrics mode): pin syllables to beats as
+                   empty-chord "lyric anchor" events (tested)
+    chordTagging.ts Tag beats & chords (Chords mode): place chords on beats,
+                   fill a part with a bar-grid pattern (Song.chordPatterns) (tested)
     fretboard.ts   Fretboard tool: tunings, visible frets, scale/chord/interval
                    highlighting + degree colours (pure, tested);
                    fretboardAudio.ts is its press-and-hold synth (also
