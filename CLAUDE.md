@@ -113,6 +113,8 @@ src/
                    (interpolates between chords / lyric anchors) (tested)
     lyricBeats.ts  Tag beats & chords (Lyrics mode): pin syllables to beats as
                    empty-chord "lyric anchor" events (tested)
+    singAlong.ts   Sing-along lyric tagging: words (hyphens split) + taps on
+                   the metronome clock → lyric anchors (tested)
     chordTagging.ts Tag beats & chords (Chords mode): place chords on beats,
                    fill a part with a bar-grid pattern (Song.chordPatterns) (tested)
     fretboard.ts   Fretboard tool: tunings, visible frets, scale/chord/interval

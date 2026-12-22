@@ -168,7 +168,14 @@ to the next line's, so a pickup and a held chord show.
 timing and chords onto a pasted lyric, previewed with the same layout. *Lyrics*
 mode: tap syllables in order to pin them to successive beats as lyric anchors
 (`lib/lyricBeats.ts`) — works on a song with no chords, and gives every line its
-place on the beat grid. *Chords* mode: select a beat (click a dot / arrow keys),
+place on the beat grid. **Sing along** (`pages/songs/SingAlong.tsx`,
+`lib/singAlong.ts`) is the fast path for that: after a one-bar metronome
+count-in you sing the chosen parts (or re-sing one line) and tap once per word —
+words split on spaces *and* hyphens, so "hey-ey-ey" is three taps. Taps read
+the metronome clock, are snapped to 1/8, and become lyric anchors; a part's
+beat 0 is the bar of its first word (count-in taps = pickup), shifted by whole
+bars to agree with any chords already timed; a re-sung line keeps its start
+beat. Anchors are replaced only on lines that got taps. *Chords* mode: select a beat (click a dot / arrow keys),
 tap a palette chord (or 1–9); `lib/chordTagging.ts` puts it on the line whose
 span holds the beat, at the anchored syllable's column or the layout's
 estimate. **Patterns** (`Song.chordPatterns`, bar-grid syntax) fill a part from

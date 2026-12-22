@@ -23,6 +23,7 @@ import {
   Mic2,
   Plus,
   SkipForward,
+  Mic,
   Trash2,
   Undo2,
   Wand2,
@@ -51,6 +52,8 @@ import { defaultLabelForKind } from '@/lib/chordpro';
 import { newId } from '@/lib/id';
 import { diatonicChords, preferFlatsForKey, transposeChordSymbol } from '@/lib/music';
 import { sectionsOf } from '@/lib/song';
+import { applySingAlong, canResingLine, type SingTap } from '@/lib/singAlong';
+import { SingAlong, type SingScope } from './SingAlong';
 import { DEFAULT_TS, quarterBeatsPerBar } from '@/lib/timeline';
 import type { ChordPattern, Section, Song, TimeSignature } from '@/types';
 
@@ -113,6 +116,7 @@ function Tagger({ song }: { song: Song }) {
   const [patternsDirty, setPatternsDirty] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [singScope, setSingScope] = useState<SingScope | null>(null);
   const dirty = history.length > 0 || patternsDirty;
   const back = `/songs/${song.id}/perform`;
 
@@ -138,6 +142,16 @@ function Tagger({ song }: { song: Song }) {
     setCursor(nextCursor);
     setSel(nextSel);
     setMessage(null);
+  }
+
+  function applyTake(taps: SingTap[], takeMode: 'parts' | 'line') {
+    setSingScope(null);
+    if (!taps.length) return;
+    const r = applySingAlong(working, taps, tsOf, takeMode);
+    setHistory((h) => [...h, { sections: working, cursor, sel }]);
+    setWorking(r.sections);
+    const parts = [...new Set(taps.map((t) => t.token.sectionIndex))].map((i) => labelOf(working[i]));
+    setMessage(`Tagged ${r.tagged} words in ${parts.join(', ')} — check them below and tap to fix.`);
   }
 
   function undo() {
@@ -304,6 +318,21 @@ function Tagger({ song }: { song: Song }) {
     return `${labelOf(s)} · ${beatLabel(p.beat, quarterBeatsPerBar(ts), beatStep(ts))}${chord ? ` · ${chord}` : ''}`;
   };
 
+  if (singScope) {
+    return (
+      <div className="flex h-full flex-col">
+        <SingAlong
+          sections={working}
+          scope={singScope}
+          ts={songTs}
+          initialTempo={song.tempo ?? settings?.defaultTempo ?? 100}
+          onApply={applyTake}
+          onCancel={() => setSingScope(null)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
@@ -374,6 +403,15 @@ function Tagger({ song }: { song: Song }) {
               <button className="btn-secondary px-2 py-1 text-xs" onClick={skip} title="Skip a beat">
                 <SkipForward size={14} /> Skip beat
               </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-ink-200 pt-2 dark:border-ink-700">
+              <button className="btn-primary px-3 py-1 text-sm" onClick={() => setSingScope({ kind: 'parts' })}>
+                <Mic2 size={14} /> Sing along
+              </button>
+              <span className="text-xs text-ink-500">
+                Faster: sing the lyric with the metronome and tap once per word. The mic beside a
+                line re-sings just that line.
+              </span>
             </div>
           </>
         ) : (
@@ -528,6 +566,7 @@ function Tagger({ song }: { song: Song }) {
             onTap={(lineIndex, col) => tapLyric(sectionIndex, lineIndex, col)}
             onStartHere={() => setCursor({ sectionIndex, beat: 0 })}
             onClear={() => commit(sectionIndex, clearLyricBeats(section))}
+            onSingLine={(lineIndex) => setSingScope({ kind: 'line', sectionIndex, lineIndex })}
           />
         ))}
       </div>
@@ -546,6 +585,7 @@ function TagSection({
   onTap,
   onStartHere,
   onClear,
+  onSingLine,
 }: {
   sectionIndex: number;
   section: Section;
@@ -557,6 +597,7 @@ function TagSection({
   onTap: (lineIndex: number, col: number) => void;
   onStartHere: () => void;
   onClear: () => void;
+  onSingLine: (lineIndex: number) => void;
 }) {
   const layouts = useMemo(
     () => layoutSectionBeats(section, ts, (c) => transposeChordSymbol(c, 0, preferFlats)),
@@ -624,15 +665,28 @@ function TagSection({
             );
 
           if (layout) {
+            const resing = mode === 'lyrics' && line.lyric.trim() && canResingLine(section, lineIndex);
             return (
-              <div key={line.id} className="overflow-x-auto">
-                <BeatChordLine
-                  layout={layout}
-                  className="text-[1em]"
-                  renderLyricChar={mode === 'lyrics' ? renderChar : undefined}
-                  onBeatClick={mode === 'chords' ? onBeatClick : undefined}
-                  selectedBeat={selectedBeat}
-                />
+              <div key={line.id} className="flex items-end gap-1">
+                {mode === 'lyrics' && (
+                  <button
+                    className={`btn-ghost mb-0.5 shrink-0 p-1 text-ink-400 ${resing ? '' : 'invisible'}`}
+                    onClick={() => onSingLine(lineIndex)}
+                    title="Sing this line again"
+                    aria-label="Sing this line again"
+                  >
+                    <Mic size={14} />
+                  </button>
+                )}
+                <div className="min-w-0 overflow-x-auto">
+                  <BeatChordLine
+                    layout={layout}
+                    className="text-[1em]"
+                    renderLyricChar={mode === 'lyrics' ? renderChar : undefined}
+                    onBeatClick={mode === 'chords' ? onBeatClick : undefined}
+                    selectedBeat={selectedBeat}
+                  />
+                </div>
               </div>
             );
           }
@@ -640,7 +694,7 @@ function TagSection({
           return (
             <div
               key={line.id}
-              className={`whitespace-pre font-mono ${mode === 'chords' ? 'text-ink-400 dark:text-ink-500' : ''}`}
+              className={`whitespace-pre font-mono ${mode === 'chords' ? 'text-ink-400 dark:text-ink-500' : 'pl-[26px]'}`}
             >
               {mode === 'lyrics' ? line.lyric.split('').map((ch, i) => renderChar(ch, i, i)) : line.lyric || ' '}
             </div>
