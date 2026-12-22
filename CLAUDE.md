@@ -109,6 +109,10 @@ src/
     chordproEdit.ts caret-aware ChordPro text edits (editor shortcuts)
     music.ts       transpose / chord parsing (Phase 1) + diatonicChords
     timeline.ts    flatten per-section beats → one absolute beat timeline (Phase 12)
+    beatRow.ts     chord row with bar lines + beat dots for the Beats view
+                   (interpolates between chords / lyric anchors) (tested)
+    lyricBeats.ts  Tag lyric beats: pin syllables to beats as empty-chord
+                   "lyric anchor" events (tested)
     fretboard.ts   Fretboard tool: tunings, visible frets, scale/chord/interval
                    highlighting + degree colours (pure, tested);
                    fretboardAudio.ts is its press-and-hold synth (also

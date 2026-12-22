@@ -84,7 +84,7 @@ function renderChordRow(row: string, onClick: ChordClick | undefined) {
   );
 }
 
-function ClickableChord({ chord, onClick }: { chord: string; onClick?: ChordClick }) {
+export function ClickableChord({ chord, onClick }: { chord: string; onClick?: ChordClick }) {
   // Marker/placeholder chords (a bare ".") aren't real chords — show them muted
   // and non-interactive so they read as faint timing dots, not chord names.
   if (chord === '.') {

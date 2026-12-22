@@ -84,6 +84,8 @@ bracket — an exact onset in **quarter-note beats from the start of the section
 - `[C@1.5]` — decimal; snapped to an exact rational (1/16 + triplet denominators).
 - `[Am@3/2]` — explicit fraction.
 - `[@2]` — empty chord = a rhythm-only onset (a strum/hit, no chord change).
+  Placed on a lyric syllable it doubles as a **lyric anchor**: it pins that
+  syllable to the beat (written by Tag lyric beats, `lib/lyricBeats.ts`).
 
 The display anchor (`charIndex`) and the metric onset (`beat`) are independent.
 Standard ChordPro without `@` parses exactly as before.
@@ -153,6 +155,18 @@ the audio clock, tempo, time signature) to views. `lib/timeline.ts`
 (effective tempo/time-signature per section, whole-bar rounding, arrangement
 slots end-to-end). The **Highway** view scrolls locked to that transport;
 **Tag beats** converts taps to section-relative beats snapped to 1/16.
+
+The **Beats** view (experimental; `ScrollFrame` from the Scroll view with a
+different line renderer) draws bar lines and a dot per beat step (quarter in
+x/4, eighth in x/8) into the chord row. `lib/beatRow.ts` lays it out: timed,
+anchored events (chords and lyric anchors) are exact (column, beat) fix points;
+other beats are interpolated between them; the lyric is only ever padded where
+the row can't physically fit. Each line's span runs from its first timed event
+to the next line's, so a pickup and a held chord show. **Tag lyric beats**
+(`/songs/:id/tag-lyrics`) adds lyric anchors by tapping syllables in order,
+previewed with the same layout. Known gaps: re-running Tag beats or Space
+treats lyric anchors as ordinary rhythm events, and the Highway splits lyric
+packets at them.
 
 ### 5.2 Rhythm patterns
 A **custom model**: strum direction (down/up/mute/accent) has no standard in

@@ -3,7 +3,7 @@
 // is fine-tuned by the shell's speed control. Registers itself with the
 // performance-view registry.
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ScrollText } from 'lucide-react';
 import { ChordLine } from '@/components/chords/ChordLine';
 import { RhythmChart } from '@/components/rhythm/RhythmChart';
@@ -11,8 +11,15 @@ import { useRhythmPatternsByIds, useRhythmSymbolMap } from '@/db/repo';
 import { occurrenceLabel } from '@/lib/song';
 import { registerView } from '@/lib/performance/registry';
 import type { PerformanceViewProps } from '@/lib/performance/types';
+import type { ArrangementSlot } from '@/lib/song';
 
-function ScrollView({
+/**
+ * The Scroll view's frame — auto-scroll, zoom, section headers, rhythm charts —
+ * with the section body swappable, so a variant (the Beats view) only supplies
+ * how a section's lines are drawn. `renderLines` gets the slot and the total
+ * transpose for that occurrence.
+ */
+export function ScrollFrame({
   song,
   slots,
   transpose,
@@ -21,7 +28,12 @@ function ScrollView({
   playback,
   onReachEnd,
   onChordClick,
-}: PerformanceViewProps) {
+  renderLines,
+  header,
+}: PerformanceViewProps & {
+  renderLines?: (slot: ArrangementSlot, transpose: number) => ReactNode;
+  header?: ReactNode;
+}) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
   const accRef = useRef(0); // sub-pixel scroll accumulator
@@ -83,6 +95,7 @@ function ScrollView({
       style={{ fontSize: `${fontScale}rem` }}
     >
       <div className="mx-auto max-w-3xl space-y-8 pb-[60vh]">
+        {header}
         {/* Performance order, so a chorus the arrangement plays four times is
             read four times — each occurrence carrying its own transpose/notes. */}
         {slots.map((slot, i) => {
@@ -110,15 +123,17 @@ function ScrollView({
                 </div>
               )}
               <div className="space-y-2">
-                {section.lines.map((line) => (
-                  <ChordLine
-                    key={line.id}
-                    line={line}
-                    transpose={transpose + slot.transpose}
-                    preferFlats={preferFlats}
-                    onChordClick={onChordClick}
-                  />
-                ))}
+                {renderLines
+                  ? renderLines(slot, transpose + slot.transpose)
+                  : section.lines.map((line) => (
+                      <ChordLine
+                        key={line.id}
+                        line={line}
+                        transpose={transpose + slot.transpose}
+                        preferFlats={preferFlats}
+                        onChordClick={onChordClick}
+                      />
+                    ))}
               </div>
             </section>
           );
@@ -126,6 +141,10 @@ function ScrollView({
       </div>
     </div>
   );
+}
+
+function ScrollView(props: PerformanceViewProps) {
+  return <ScrollFrame {...props} />;
 }
 
 registerView({
