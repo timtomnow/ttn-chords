@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ChordChart } from './ChordChart';
 import { useChartResolver } from './useChartResolver';
+import { isStopChord } from '@/lib/chordCues';
 
 type Anchor = { x: number; y: number };
 
@@ -74,7 +75,14 @@ export function ChordPopover({
         <div className="text-[10px] uppercase tracking-wide text-ink-400">
           {instrument?.name ?? 'Chord'}
         </div>
-        {chart ? (
+        {isStopChord(chord) ? (
+          <div className="py-4 text-center">
+            <div className="text-lg font-semibold text-accent">{chord}</div>
+            <p className="mt-1 max-w-[10rem] text-xs text-ink-400">
+              No chord — stop playing here until the next chord.
+            </p>
+          </div>
+        ) : chart ? (
           <ChordChart chart={chart} size="md" />
         ) : (
           <div className="py-4 text-center">

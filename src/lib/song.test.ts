@@ -37,6 +37,28 @@ describe('uniqueChords', () => {
   it('respects flat preference', () => {
     expect(uniqueChords(sections, 1, true)).toEqual(['Ab', 'Db', 'Eb', 'Bbm']);
   });
+
+  it('skips stops (N.C.) and timing dots — they have no chart', () => {
+    const withStops: Section[] = [
+      {
+        id: 'x',
+        kind: 'verse',
+        lines: [
+          {
+            id: 'l',
+            lyric: 'a b c d',
+            events: [
+              { id: '1', chord: 'G', charIndex: 0 },
+              { id: '2', chord: 'N.C.', charIndex: 2 },
+              { id: '3', chord: 'NC', charIndex: 4 },
+              { id: '4', chord: '.', charIndex: 6 },
+            ],
+          },
+        ],
+      },
+    ];
+    expect(uniqueChords(withStops)).toEqual(['G']);
+  });
 });
 
 const multi: Song = {

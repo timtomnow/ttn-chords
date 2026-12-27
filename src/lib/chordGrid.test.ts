@@ -280,3 +280,19 @@ describe('deterministic ids', () => {
     expect(twice.lines[0].id).toBe(once.lines[0].id);
   });
 });
+
+describe('no-chord slots', () => {
+  it('accepts N.C. spellings without flagging them as unknown', () => {
+    const parsed = parseChordGrid('| G | N.C | N.C. | NC | Xyz |');
+    expect(parsed.bars.map((b) => b.tokens)).toEqual([['G'], ['N.C'], ['N.C.'], ['NC'], ['Xyz']]);
+    expect(parsed.unknownChords).toEqual(['Xyz']);
+  });
+  it('compiles N.C. to a timed event (a stop in playback)', () => {
+    const evs = gridToEvents('| G | N.C |', { beats: 4, unit: 4 });
+    expect(evs.map((e) => [e.chord, e.beat])).toEqual([
+      ['G', { n: 0, d: 1 }],
+      ['N.C', { n: 4, d: 1 }],
+    ]);
+  });
+});
+

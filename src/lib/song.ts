@@ -5,6 +5,10 @@ import type { ArrangementEntry, Section, Song, SongDifficulty } from '@/types';
 import { newId } from '@/lib/id';
 import { defaultLabelForKind } from '@/lib/chordpro';
 import { transposeChordSymbol } from '@/lib/music';
+import { isStopChord, isTimingDot } from '@/lib/chordCues';
+
+/** A symbol that names a playable chord — not a stop ("N.C.") or a timing dot. */
+const isSoundingChord = (chord: string) => !isTimingDot(chord) && !isStopChord(chord);
 
 // ─────────────────────────────────────────────────────────────────────────
 // Difficulty variants
@@ -170,7 +174,8 @@ export function makeDifficulty(
 
 /**
  * Distinct chord symbols used across a song's sections, in first-appearance
- * order, optionally transposed. Rhythm-only events (empty chord) are skipped.
+ * order, optionally transposed. Rhythm-only events (empty chord or "."), and
+ * stops ("N.C.", which has no chart — it means silence), are skipped.
  * Pass the section POOL here: a chord is worth one chart however many times the
  * arrangement plays the block it sits in.
  */
@@ -184,7 +189,7 @@ export function uniqueChords(
   for (const section of sections) {
     for (const line of section.lines) {
       for (const ev of line.events) {
-        if (!ev.chord) continue;
+        if (!isSoundingChord(ev.chord)) continue;
         const sym = transpose
           ? transposeChordSymbol(ev.chord, transpose, preferFlats)
           : ev.chord;
@@ -214,7 +219,7 @@ export function uniqueChordsInSlots(
     const shift = transpose + slot.transpose;
     for (const line of slot.section.lines) {
       for (const ev of line.events) {
-        if (!ev.chord) continue;
+        if (!isSoundingChord(ev.chord)) continue;
         const sym = shift ? transposeChordSymbol(ev.chord, shift, preferFlats) : ev.chord;
         if (!seen.has(sym)) {
           seen.add(sym);

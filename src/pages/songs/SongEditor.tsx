@@ -56,6 +56,7 @@ import {
   splitsOnEnter,
   transposeTokenAt,
 } from '@/lib/chordproEdit';
+import { isStopChord } from '@/lib/chordCues';
 import { applyGridToSection, eventsToGrid, gridBarCount, parseChordGrid } from '@/lib/chordGrid';
 import { clearAllBeats, spaceSections } from '@/lib/spacing';
 import type { SpacingMode, SpacingOptions } from '@/lib/spacing';
@@ -843,7 +844,7 @@ function SortableSection({
   // are legitimate — but a typo like "Bm7b5b" is worth pointing at.
   const unknown = useMemo(() => {
     const source = grid ? parseChordGrid(section.grid).unknownChords : [];
-    const fromBody = chordsInText(section.body).filter((sym) => !parseChordSymbol(sym));
+    const fromBody = chordsInText(section.body).filter((sym) => !parseChordSymbol(sym) && !isStopChord(sym));
     return [...new Set([...source, ...fromBody])];
   }, [grid, section.grid, section.body]);
 
@@ -1118,7 +1119,7 @@ function UnknownChords({ unknown }: { unknown: string[] }) {
           {u}
         </code>
       ))}
-      {' — fine for cues like N.C., worth a look otherwise.'}
+      {' — fine for a cue, worth a look otherwise.'}
     </p>
   );
 }

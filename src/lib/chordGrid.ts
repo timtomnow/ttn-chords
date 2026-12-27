@@ -13,6 +13,8 @@
 //   - `.` `/` `-` `_` are hold slots: they take up a slot without starting a new
 //     chord, so `| G . . C |` in 4/4 is G on beat 1 and C on beat 4.
 //   - `%` alone in a bar repeats the previous bar.
+//   - `N.C.` (or `N.C`, `NC` — see `chordCues.isStopChord`) is a chord slot that
+//     stops the sound: a break in the progression, never flagged as unknown.
 //   - `|: … :| xN` repeats the enclosed bars N times (default 2).
 //   - A bar of rest is written with a hold token — `| G | - | C |` — so it takes
 //     time without starting a chord. A *blank* chunk between two bar lines is
@@ -36,6 +38,7 @@
 
 import { newId } from '@/lib/id';
 import { reduceBeats } from '@/lib/chordpro';
+import { isStopChord } from '@/lib/chordCues';
 import { parseChordSymbol } from '@/lib/music';
 import type { Beats, ChordEvent, Section, TimeSignature } from '@/types';
 
@@ -156,7 +159,8 @@ export function parseChordGrid(text: string): GridParse {
     switch (tok.t) {
       case 'word':
         current.push(tok.v);
-        if (isChordToken(tok.v) && !parseChordSymbol(tok.v)) unknown.add(tok.v);
+        // A stop ("N.C.", "NC", …) is a legitimate slot, not a typo.
+        if (isChordToken(tok.v) && !parseChordSymbol(tok.v) && !isStopChord(tok.v)) unknown.add(tok.v);
         break;
       case 'bar':
         flush();
