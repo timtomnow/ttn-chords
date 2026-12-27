@@ -69,6 +69,18 @@ export function isLyricAnchor(e: ChordEvent): boolean {
   return !e.chord.trim() && e.charIndex !== undefined && e.beat !== undefined;
 }
 
+/**
+ * A lyric anchor that actually sits on a letter of `lyric`. Empty-chord timed
+ * events that don't — the start of an instrumental (lyric-less) line, or a
+ * part's end marker after the last letter (`lib/lineTiming.ts`) — carry timing
+ * only: they must never pin a lyric column.
+ */
+export function isSyllableAnchor(e: ChordEvent, lyric: string): boolean {
+  if (!isLyricAnchor(e)) return false;
+  const c = e.charIndex as number;
+  return c >= 0 && c < lyric.length && /\S/.test(lyric[c]);
+}
+
 const near = (a: number, b: number) => Math.abs(a - b) < EPS;
 const onGrid = (x: number, size: number) => near(x / size, Math.round(x / size));
 
@@ -117,7 +129,7 @@ export function makeInterp(
   const fixes: { col: number; beat: number }[] = [];
   if (lyric.trim()) {
     const raw = line.events
-      .filter((e) => e.beat && e.charIndex !== undefined)
+      .filter((e) => e.beat && e.charIndex !== undefined && (e.chord.trim() || isSyllableAnchor(e, lyric)))
       .map((e) => ({ col: col(e), beat: beatsToNumber(e.beat!) }))
       .sort((a, b) => a.beat - b.beat || a.col - b.col);
     for (const p of raw) {
@@ -191,7 +203,7 @@ export function layoutBeatLine(line: Line, opts: Options): BeatLineLayout | null
 
   // ── Beat steps not already claimed by a chord ──
   const chordBeats = chords.map(beatOf).filter((b): b is number => b !== undefined);
-  const anchors = line.events.filter((e) => isLyricAnchor(e) && anchoredLyric);
+  const anchors = line.events.filter((e) => isSyllableAnchor(e, lyric));
   for (let k = Math.ceil((start - EPS) / step); k * step < end - EPS; k++) {
     const b = k * step;
     if (chordBeats.some((c) => near(c, b))) continue;

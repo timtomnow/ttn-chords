@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Copy,
   Eye,
@@ -13,6 +14,7 @@ import {
   Star,
   Trash2,
   Type,
+  Wand2,
 } from 'lucide-react';
 import {
   DndContext,
@@ -51,6 +53,7 @@ import {
   insertEmptyBrackets,
   moveTokenAt,
   nextTokenCaret,
+  splitsOnEnter,
   transposeTokenAt,
 } from '@/lib/chordproEdit';
 import { applyGridToSection, eventsToGrid, gridBarCount, parseChordGrid } from '@/lib/chordGrid';
@@ -59,7 +62,15 @@ import type { SpacingMode, SpacingOptions } from '@/lib/spacing';
 import { diatonicChords, parseChordSymbol, preferFlatsForKey } from '@/lib/music';
 import { pruneArrangement } from '@/lib/song';
 import { DEFAULT_TS, quarterBeatsPerBar } from '@/lib/timeline';
-import type { ArrangementEntry, Line, Section, SectionKind, Song, TimeSignature } from '@/types';
+import type {
+  ArrangementEntry,
+  ChordPattern,
+  Line,
+  Section,
+  SectionKind,
+  Song,
+  TimeSignature,
+} from '@/types';
 
 /** How a section's chords are authored. See `lib/chordGrid.ts`. */
 type SectionMode = 'lyrics' | 'grid';
@@ -174,8 +185,11 @@ function Editor({ song }: { song: Song }) {
     () => song.defaultDifficultyId ?? song.difficulties[0]?.id ?? '',
   );
   const [defaultDiffId, setDefaultDiffId] = useState(activeDiffId);
+  const [patterns, setPatterns] = useState<ChordPattern[]>(() => song.chordPatterns ?? []);
   const [preview, setPreview] = useState(true);
   const [saved, setSaved] = useState(true);
+  // A part just created by a split: its textarea takes focus once it mounts.
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -206,34 +220,50 @@ function Editor({ song }: { song: Song }) {
     }
     setSaved(false);
     const handle = setTimeout(() => {
-      void updateSong(song.id, {
-        title: title.trim() || 'Untitled song',
-        artist: artist.trim() || undefined,
-        key: key.trim() || undefined,
-        capo: capo === '' ? undefined : Number(capo),
-        tempo: tempo === '' ? undefined : Number(tempo),
-        timeSignature: parseTimeSig(timeSig),
-        tags,
-        difficulties: diffs.map((d) => {
-          const built = fromEdit(d.sections, ts);
-          return {
-            id: d.id,
-            level: d.level,
-            label: d.label,
-            sections: built,
-            // Never store an arrangement referencing a part that's been deleted.
-            arrangement: pruneArrangement(d.arrangement, built),
-          };
-        }),
-        defaultDifficultyId: diffs.some((d) => d.id === defaultDiffId)
-          ? defaultDiffId
-          : diffs[0]?.id,
-      }).then(() => setSaved(true));
+      void updateSong(song.id, buildPatch()).then(() => setSaved(true));
     }, 600);
     return () => clearTimeout(handle);
     // `ts` is derived from `timeSig` + settings, both of which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, artist, key, capo, tempo, timeSig, tags, diffs, defaultDiffId, song.id, ts.beats, ts.unit]);
+  }, [title, artist, key, capo, tempo, timeSig, tags, diffs, defaultDiffId, patterns, song.id, ts.beats, ts.unit]);
+
+  /** Everything the editor owns, as a song patch. */
+  function buildPatch(): Partial<Song> {
+    const kept = patterns.filter((p) => p.grid.trim());
+    return {
+      title: title.trim() || 'Untitled song',
+      artist: artist.trim() || undefined,
+      key: key.trim() || undefined,
+      capo: capo === '' ? undefined : Number(capo),
+      tempo: tempo === '' ? undefined : Number(tempo),
+      timeSignature: parseTimeSig(timeSig),
+      tags,
+      difficulties: diffs.map((d) => {
+        const built = fromEdit(d.sections, ts);
+        return {
+          id: d.id,
+          level: d.level,
+          label: d.label,
+          sections: built,
+          // Never store an arrangement referencing a part that's been deleted.
+          arrangement: pruneArrangement(d.arrangement, built),
+        };
+      }),
+      defaultDifficultyId: diffs.some((d) => d.id === defaultDiffId)
+        ? defaultDiffId
+        : diffs[0]?.id,
+      chordPatterns: kept.length ? kept : undefined,
+    };
+  }
+
+  /**
+   * Write now, then leave. Unmounting cancels a pending debounced save, so any
+   * navigation away from the editor goes through here.
+   */
+  async function saveAndGo(to: string) {
+    if (!saved) await updateSong(song.id, buildPatch());
+    navigate(to);
+  }
 
   // ── Difficulty management ──
   function patchActiveSections(updater: (prev: EditSection[]) => EditSection[]) {
@@ -328,29 +358,35 @@ function Editor({ song }: { song: Song }) {
   }
 
   // Split a section at the textarea caret: everything from the caret onward moves
-  // into a fresh section card right below (inheriting kind + rhythm). Used to
-  // break a whole song pasted into one card into per-section cards.
+  // into a fresh section card right below (inheriting kind + rhythm), which takes
+  // focus. Used to break a whole song pasted into one card into per-section
+  // cards — by the header button, or by pressing Enter on a blank line so two
+  // blank lines would be left in a row ("Enter three times").
   function splitSection(sid: string, atChar: number) {
+    const s = sections.find((x) => x.id === sid);
+    if (!s) return;
+    const before = s.body.slice(0, atChar).replace(/\s+$/, '');
+    const after = s.body.slice(atChar).replace(/^\s*\n/, '');
+    // Nothing after the caret: start an empty part below (typing a song top to
+    // bottom), unless the part itself is empty.
+    if (after.trim() === '' && before === '') return;
+    const moved: EditSection = {
+      id: newId(),
+      kind: s.kind,
+      mode: 'lyrics',
+      body: after,
+      grid: '',
+      rhythmPatternId: s.rhythmPatternId,
+    };
     patchActiveSections((prev) => {
-      const idx = prev.findIndex((s) => s.id === sid);
+      const idx = prev.findIndex((x) => x.id === sid);
       if (idx === -1) return prev;
-      const s = prev[idx];
-      const before = s.body.slice(0, atChar).replace(/\n+$/, '');
-      const after = s.body.slice(atChar).replace(/^\n+/, '');
-      if (after.trim() === '') return prev; // nothing to move
-      const moved: EditSection = {
-        id: newId(),
-        kind: s.kind,
-        mode: 'lyrics',
-        body: after,
-        grid: '',
-        rhythmPatternId: s.rhythmPatternId,
-      };
       const next = [...prev];
-      next[idx] = { ...s, body: before };
+      next[idx] = { ...prev[idx], body: before };
       next.splice(idx + 1, 0, moved);
       return next;
     });
+    setFocusId(moved.id);
   }
 
   function onDragEnd(e: DragEndEvent) {
@@ -417,7 +453,7 @@ function Editor({ song }: { song: Song }) {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <button className="btn-ghost -ml-2" onClick={() => navigate(`/songs/${song.id}`)}>
+        <button className="btn-ghost -ml-2" onClick={() => void saveAndGo(`/songs/${song.id}`)}>
           <ArrowLeft size={16} /> Done
         </button>
         <span className="flex items-center gap-1 text-xs text-ink-400">
@@ -560,6 +596,19 @@ function Editor({ song }: { song: Song }) {
         )}
       </section>
 
+      {/* Chord progressions — song-level, written once */}
+      <section className="card mb-6 space-y-2 p-4">
+        <div className="flex items-center justify-between">
+          <span className="label">Chord progressions</span>
+          <span className="text-xs text-ink-400">Write each one once, bar by bar</span>
+        </div>
+        <ProgressionsEditor patterns={patterns} onChange={setPatterns} />
+        <p className="text-xs text-ink-400">
+          Fill parts with these in <strong>Beats &amp; chords</strong>, or insert one into a Grid part
+          (an intro, a solo).
+        </p>
+      </section>
+
       {/* Arrangement — performance order over the parts below */}
       <section className="card mb-6 space-y-3 p-4">
         <div className="flex items-center justify-between">
@@ -618,15 +667,33 @@ function Editor({ song }: { song: Song }) {
                 onSetMode={(mode) => setSectionMode(s.id, mode)}
                 onRemove={() => removeSection(s.id)}
                 onSplit={(atChar) => splitSection(s.id, atChar)}
+                progressions={patterns.filter((p) => p.grid.trim())}
+                autoFocus={s.id === focusId}
+                onFocused={() => setFocusId(null)}
               />
             ))}
           </div>
         </SortableContext>
       </DndContext>
 
-      <button className="btn-secondary mt-4 w-full" onClick={addSection}>
-        <Plus size={16} /> Add part
-      </button>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <button className="btn-secondary flex-1" onClick={addSection}>
+          <Plus size={16} /> Add part
+        </button>
+        {sections.some((s) => s.body.trim()) && (
+          <button
+            className="btn-primary flex-1"
+            onClick={() =>
+              void saveAndGo(
+                `/songs/${song.id}/tag-grid?d=${encodeURIComponent(activeDiff?.id ?? '')}&mode=lines&from=edit`,
+              )
+            }
+            title="Give each line its beats, then fill in the chords"
+          >
+            Next: time lines &amp; chords <ArrowRight size={16} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -642,6 +709,9 @@ function SortableSection({
   onSetMode,
   onRemove,
   onSplit,
+  progressions,
+  autoFocus,
+  onFocused,
 }: {
   section: EditSection;
   preview: boolean;
@@ -653,6 +723,9 @@ function SortableSection({
   onSetMode: (mode: SectionMode) => void;
   onRemove: () => void;
   onSplit: (atChar: number) => void;
+  progressions: ChordPattern[];
+  autoFocus: boolean;
+  onFocused: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: section.id,
@@ -671,6 +744,19 @@ function SortableSection({
   // even though clicking it blurs the textarea.
   const caretRef = useRef(0);
   const grid = section.mode === 'grid';
+
+  // A part created by a split takes focus, caret at the top.
+  useEffect(() => {
+    if (!autoFocus) return;
+    const el = textareaRef.current;
+    if (el) {
+      el.focus();
+      el.setSelectionRange(0, 0);
+      caretRef.current = 0;
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    onFocused();
+  }, [autoFocus, onFocused]);
 
   // Special sentinel value the rhythm select uses to trigger inline creation.
   const CREATE = '__create__';
@@ -703,6 +789,16 @@ function SortableSection({
    */
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     const at = caret();
+    // Enter that would leave two blank lines in a row splits the part here —
+    // i.e. press Enter three times at the end of a line.
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      const el = e.currentTarget;
+      if (el.selectionStart === el.selectionEnd && splitsOnEnter(section.body, at)) {
+        e.preventDefault();
+        onSplit(at);
+        return;
+      }
+    }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       applyEdit(transposeTokenAt(section.body, at, e.key === 'ArrowUp' ? 1 : -1, flats));
@@ -858,6 +954,22 @@ function SortableSection({
         />
       </div>
 
+      {grid && progressions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-200 px-3 py-2 text-xs dark:border-ink-800">
+          <span className="text-ink-500">Insert progression:</span>
+          {progressions.map((p) => (
+            <button
+              key={p.id}
+              className="btn-secondary px-2 py-0.5 text-xs"
+              onClick={() => onChange({ grid: appendGridBars(section.grid, p.grid) })}
+              title={p.grid}
+            >
+              <Wand2 size={12} /> {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       {grid ? (
         <div className="grid gap-0 md:grid-cols-2">
           <textarea
@@ -879,7 +991,9 @@ function SortableSection({
           <textarea
             ref={textareaRef}
             className="input min-h-[8rem] resize-y rounded-none border-0 font-mono text-xs focus:ring-0 md:border-r md:border-ink-200 md:dark:border-ink-800"
-            placeholder={'[G]Type lyrics with [C]inline chords…'}
+            placeholder={
+              'Paste or type the lyrics…\n\nPress Enter three times to start a new part below.\n[G]Chords go in brackets.'
+            }
             value={section.body}
             onChange={(e) => onChange({ body: e.target.value })}
             onKeyDown={onKeyDown}
@@ -1009,11 +1123,78 @@ function UnknownChords({ unknown }: { unknown: string[] }) {
   );
 }
 
+/** Append a whole progression's bars to a grid, on a line of its own. */
+function appendGridBars(grid: string, bars: string): string {
+  const head = grid.replace(/\s+$/, '');
+  const add = bars.trim();
+  if (!head || head === '|') return add;
+  return `${head}\n${add}`;
+}
+
 /** Append a chord to a grid, opening a new bar when the text ends on a bar line. */
 function appendGridToken(grid: string, chord: string): string {
   const trimmed = grid.replace(/\s+$/, '');
   if (!trimmed) return `| ${chord} `;
   return /\|$/.test(trimmed) ? `${trimmed} ${chord} ` : `${trimmed} ${chord} `;
+}
+
+/** Song-level chord progressions (`Song.chordPatterns`): a name + a bar grid each. */
+function ProgressionsEditor({
+  patterns,
+  onChange,
+}: {
+  patterns: ChordPattern[];
+  onChange: (next: ChordPattern[]) => void;
+}) {
+  const edit = (id: string, patch: Partial<ChordPattern>) =>
+    onChange(patterns.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const add = () => {
+    const used = new Set(patterns.map((p) => p.name));
+    const name = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((l) => !used.has(l)) ?? '?';
+    onChange([...patterns, { id: newId(), name, grid: '' }]);
+  };
+  return (
+    <div className="space-y-1.5">
+      {patterns.map((p) => {
+        const parsed = p.grid.trim() ? parseChordGrid(p.grid) : null;
+        const bars = parsed?.bars.length ?? 0;
+        return (
+          <div key={p.id} className="flex flex-wrap items-center gap-1.5">
+            <input
+              className="input h-8 w-12 px-2 py-0 text-center text-sm font-semibold"
+              value={p.name}
+              onChange={(e) => edit(p.id, { name: e.target.value })}
+              aria-label="Progression name"
+            />
+            <input
+              className="input h-8 min-w-0 flex-1 px-2 py-0 font-mono text-sm"
+              placeholder="| G | D | Em | C |"
+              value={p.grid}
+              onChange={(e) => edit(p.id, { grid: e.target.value })}
+              aria-label={`Progression ${p.name}`}
+              spellCheck={false}
+            />
+            <span className="w-12 text-xs text-ink-400">{bars ? `${bars} bar${bars > 1 ? 's' : ''}` : ''}</span>
+            <button
+              className="btn-ghost p-1.5 text-ink-400"
+              onClick={() => onChange(patterns.filter((x) => x.id !== p.id))}
+              aria-label={`Delete progression ${p.name}`}
+            >
+              <Trash2 size={14} />
+            </button>
+            {parsed && parsed.unknownChords.length > 0 && (
+              <span className="w-full text-xs text-amber-600 dark:text-amber-400">
+                Not chords: {parsed.unknownChords.join(', ')}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      <button className="btn-ghost text-xs" onClick={add}>
+        <Plus size={14} /> {patterns.length ? 'Another progression' : 'Add a progression'}
+      </button>
+    </div>
+  );
 }
 
 function Field({

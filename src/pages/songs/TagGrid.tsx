@@ -1,7 +1,11 @@
 // Tag beats & chords: put timing and chords onto a pasted lyric, one beat at a
 // time, previewed live in the Beats view's layout (lib/beatRow.ts).
 //
-// Two modes over the same working copy:
+// Three modes over the same working copy:
+//   - Lines — give each lyric line a length in beats (most lines 2 bars, a few
+//     1 bar…), tap the downbeat word when a line starts with a pickup, and add
+//     instrumental bars between lines (lib/lineTiming.ts). The quick way to put
+//     a pasted lyric on the beat grid.
 //   - Lyrics — tap each syllable that lands on a beat; it takes the next beat (a
 //     "lyric anchor", lib/lyricBeats.ts). This gives every line its place on the
 //     beat grid, so do it first on a lyrics-only song.
@@ -24,6 +28,8 @@ import {
   Plus,
   SkipForward,
   Mic,
+  Minus,
+  Rows3,
   Trash2,
   Undo2,
   Wand2,
@@ -48,6 +54,15 @@ import {
   usedChords,
 } from '@/lib/chordTagging';
 import { parseChordGrid } from '@/lib/chordGrid';
+import {
+  insertInstrumental,
+  layoutPart,
+  lineTimes,
+  partStart,
+  removeInstrumental,
+  setLineLength,
+  setLineStart,
+} from '@/lib/lineTiming';
 import { defaultLabelForKind } from '@/lib/chordpro';
 import { newId } from '@/lib/id';
 import { diatonicChords, preferFlatsForKey, transposeChordSymbol } from '@/lib/music';
@@ -65,7 +80,7 @@ const STEPS = [
   { label: '1/2', beats: 2 },
 ] as const;
 
-type Mode = 'lyrics' | 'chords';
+type Mode = 'lines' | 'lyrics' | 'chords';
 type Pos = { sectionIndex: number; beat: number } | null;
 
 const labelOf = (s: Section) => s.label || defaultLabelForKind(s.kind);
@@ -94,7 +109,8 @@ function Tagger({ song }: { song: Song }) {
   const settings = useSettings();
   const [searchParams, setSearchParams] = useSearchParams();
   const difficultyId = searchParams.get('d') ?? song.defaultDifficultyId;
-  const mode: Mode = searchParams.get('mode') === 'chords' ? 'chords' : 'lyrics';
+  const modeParam = searchParams.get('mode');
+  const mode: Mode = modeParam === 'chords' || modeParam === 'lyrics' ? modeParam : 'lines';
   const setMode = (m: Mode) =>
     setSearchParams(
       (p) => {
@@ -118,8 +134,11 @@ function Tagger({ song }: { song: Song }) {
   const [saving, setSaving] = useState(false);
   const [singScope, setSingScope] = useState<SingScope | null>(null);
   const dirty = history.length > 0 || patternsDirty;
-  const back = `/songs/${song.id}/perform`;
+  // Opened from the song editor's "time lines & chords" step: go back there.
+  const back = searchParams.get('from') === 'edit' ? `/songs/${song.id}/edit` : `/songs/${song.id}/perform`;
 
+  // Lines mode: the length new / laid-out lines get, in quarter-note beats.
+  const [lineLen, setLineLen] = useState(() => 2 * quarterBeatsPerBar(songTs));
   // Lyrics mode
   const [cursor, setCursor] = useState<Pos>(null);
   const [step, setStep] = useState<number>(() => beatStep(songTs));
@@ -252,21 +271,33 @@ function Tagger({ song }: { song: Song }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, working]);
 
-  function fill(p: ChordPattern) {
-    if (!sel) {
+  function fill(p: ChordPattern, at: Pos = sel) {
+    if (!at) {
       setMessage('Select the beat the pattern starts on first.');
       return;
     }
-    const section = working[sel.sectionIndex];
+    const section = working[at.sectionIndex];
     const ts = tsOf(section);
     if (!patternLength(p.grid, ts)) {
       setMessage(`Pattern ${p.name} is empty — write it like | G | D | Em | C |`);
       return;
     }
-    const r = applyPattern(section, ts, sel.beat, p.grid);
-    commit(sel.sectionIndex, r.section);
+    const r = applyPattern(section, ts, at.beat, p.grid);
+    if (!r.placed) {
+      setMessage(`${labelOf(section)} has no beats yet — give its lines a length in Lines mode first.`);
+      return;
+    }
+    commit(at.sectionIndex, r.section, cursor, at);
     setMessage(`Pattern ${p.name}: placed ${r.placed} chords to the end of ${labelOf(section)}.`);
   }
+  const usablePatterns = patterns.filter((p) => parseChordGrid(p.grid).bars.length > 0);
+
+  // ── Lines mode ──
+  const sectionEdit = (sectionIndex: number, f: (s: Section, ts: TimeSignature) => Section) => {
+    const s = working[sectionIndex];
+    const next = f(s, tsOf(s));
+    if (next !== s) commit(sectionIndex, next);
+  };
 
   // Laptop keys: ←/→ a beat, ↑/↓ (or Shift+←/→) a bar, 1–9 a palette chord,
   // Backspace/Delete removes, Esc deselects.
@@ -351,6 +382,7 @@ function Tagger({ song }: { song: Song }) {
         <div className="flex rounded-lg bg-ink-100 p-0.5 dark:bg-ink-800">
           {(
             [
+              ['lines', 'Lines', Rows3],
               ['lyrics', 'Lyrics', Mic2],
               ['chords', 'Chords', ListMusic],
             ] as const
@@ -376,7 +408,48 @@ function Tagger({ song }: { song: Song }) {
 
       {/* Mode panel */}
       <div className="mb-3 space-y-2 rounded-lg border border-ink-200 p-3 text-sm dark:border-ink-700">
-        {mode === 'lyrics' ? (
+        {mode === 'lines' ? (
+          <>
+            <p className="text-ink-600 dark:text-ink-300">
+              Give each line its length in beats, from its first downbeat to the next line&rsquo;s. Lay
+              a part out at one length, then fix the odd line with <strong>−</strong>/<strong>+</strong>.
+              If a line starts with a pickup, tap the word that lands on beat 1. <strong>+ Bars</strong>{' '}
+              adds bars with no words after a line. Then switch to <strong>Chords</strong>.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="label">Line length</span>
+              <div className="flex gap-1">
+                {[1, 2, 4].map((bars) => {
+                  const beats = bars * quarterBeatsPerBar(songTs);
+                  return (
+                    <button
+                      key={bars}
+                      className={lineLen === beats ? 'btn-primary px-2 py-1 text-xs' : 'btn-secondary px-2 py-1 text-xs'}
+                      onClick={() => setLineLen(beats)}
+                    >
+                      {beats / beatStep(songTs)} beats
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                className="btn-secondary ml-auto px-2 py-1 text-xs"
+                onClick={() => {
+                  setHistory((h) => [...h, { sections: working, cursor, sel }]);
+                  setWorking((ws) =>
+                    ws.map((s) =>
+                      !s.grid?.trim() && s.lines.some((l) => l.lyric.trim()) ? layoutPart(s, tsOf(s), lineLen) : s,
+                    ),
+                  );
+                  setMessage(null);
+                }}
+                title="Every lyric line in every part gets this length"
+              >
+                <Rows3 size={14} /> Lay out all parts
+              </button>
+            </div>
+          </>
+        ) : mode === 'lyrics' ? (
           <>
             <p className="text-ink-600 dark:text-ink-300">
               Tap each syllable that lands on a beat; it takes the next beat. Tag every line so
@@ -569,6 +642,16 @@ function Tagger({ song }: { song: Song }) {
             onStartHere={() => setCursor({ sectionIndex, beat: 0 })}
             onClear={() => commit(sectionIndex, clearLyricBeats(section))}
             onSingLine={(lineIndex) => setSingScope({ kind: 'line', sectionIndex, lineIndex })}
+            lineLen={lineLen}
+            onLayout={() => sectionEdit(sectionIndex, (s, ts) => layoutPart(s, ts, lineLen))}
+            onLineLength={(lineIndex, len) => sectionEdit(sectionIndex, (s, ts) => setLineLength(s, ts, lineIndex, len))}
+            onLineStart={(lineIndex, col) =>
+              sectionEdit(sectionIndex, (s, ts) => setLineStart(s, ts, lineIndex, col, lineLen))
+            }
+            onAddBars={(lineIndex) => sectionEdit(sectionIndex, (s, ts) => insertInstrumental(s, ts, lineIndex, lineLen))}
+            onRemoveBars={(lineIndex) => sectionEdit(sectionIndex, (s, ts) => removeInstrumental(s, ts, lineIndex))}
+            patterns={usablePatterns}
+            onFill={(p, beat) => fill(p, { sectionIndex, beat })}
           />
         ))}
       </div>
@@ -588,6 +671,14 @@ function TagSection({
   onStartHere,
   onClear,
   onSingLine,
+  lineLen,
+  onLayout,
+  onLineLength,
+  onLineStart,
+  onAddBars,
+  onRemoveBars,
+  patterns,
+  onFill,
 }: {
   sectionIndex: number;
   section: Section;
@@ -600,18 +691,53 @@ function TagSection({
   onStartHere: () => void;
   onClear: () => void;
   onSingLine: (lineIndex: number) => void;
+  lineLen: number;
+  onLayout: () => void;
+  onLineLength: (lineIndex: number, length: number) => void;
+  onLineStart: (lineIndex: number, col: number) => void;
+  onAddBars: (lineIndex: number) => void;
+  onRemoveBars: (lineIndex: number) => void;
+  patterns: ChordPattern[];
+  onFill: (p: ChordPattern, beat: number) => void;
 }) {
   const layouts = useMemo(
     () => layoutSectionBeats(section, ts, (c) => transposeChordSymbol(c, 0, preferFlats)),
     [section, ts, preferFlats],
   );
+  const times = useMemo(() => lineTimes(section, ts), [section, ts]);
+  const step = beatStep(ts);
+  const start = partStart(section, ts);
   const hasAnchors = section.lines.some((l) => l.events.some(isLyricAnchor));
-  const untimedLyricLines = section.lines.filter((l) => l.lyric.trim() && !layouts.get(l.id)).length;
+  const lyricLines = section.lines.filter((l) => l.lyric.trim());
+  const untimedLyricLines = lyricLines.filter((l) => !layouts.get(l.id)).length;
+  // A chord-grid part is timed by its grid (recompiled from it in the editor):
+  // never re-time or fill it here.
+  const gridPart = Boolean(section.grid?.trim());
+  const lines = mode === 'lines' && !gridPart;
 
   return (
     <section data-sec={sectionIndex}>
       <h3 className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent">
         {labelOf(section)}
+        {gridPart && mode !== 'lyrics' && (
+          <span className="text-[0.7rem] font-normal normal-case tracking-normal text-ink-400">
+            Chord grid — timed by its grid; edit it in the song editor
+          </span>
+        )}
+        {lines && lyricLines.length > 0 && (
+          <button
+            className={`${untimedLyricLines === lyricLines.length ? 'btn-primary' : 'btn-ghost text-ink-500'} px-1.5 py-0.5 text-[0.7rem] normal-case tracking-normal`}
+            onClick={onLayout}
+            title="Every lyric line in this part gets this length (each keeps its downbeat word and chords)"
+          >
+            <Rows3 size={12} /> Lay out at {lineLen / step} beats
+          </button>
+        )}
+        {lines && untimedLyricLines > 0 && untimedLyricLines < lyricLines.length && (
+          <span className="text-[0.7rem] font-normal normal-case tracking-normal text-amber-600 dark:text-amber-400">
+            {untimedLyricLines} line{untimedLyricLines > 1 ? 's' : ''} not timed — tap a word to slot it in
+          </span>
+        )}
         {mode === 'lyrics' && (
           <button
             className="btn-ghost px-1.5 py-0.5 text-[0.7rem] normal-case tracking-normal text-ink-500"
@@ -630,25 +756,49 @@ function TagSection({
             <Eraser size={12} /> Clear
           </button>
         )}
+        {mode === 'chords' && !gridPart && start !== null && patterns.length > 0 && (
+          <span className="flex items-center gap-1 normal-case tracking-normal">
+            <span className="text-[0.7rem] font-normal text-ink-500">Fill part:</span>
+            {patterns.map((p) => (
+              <button
+                key={p.id}
+                className="btn-secondary px-1.5 py-0.5 text-[0.7rem]"
+                onClick={() => onFill(p, start)}
+                title={`Repeat ${p.grid.trim()} through the whole part`}
+              >
+                <Wand2 size={11} /> {p.name}
+              </button>
+            ))}
+          </span>
+        )}
         {mode === 'chords' && untimedLyricLines > 0 && (
           <span className="text-[0.7rem] font-normal normal-case tracking-normal text-amber-600 dark:text-amber-400">
-            {untimedLyricLines} line{untimedLyricLines > 1 ? 's' : ''} without beats — tag lyric beats first
+            {untimedLyricLines} line{untimedLyricLines > 1 ? 's' : ''} without beats — time them in Lines mode
           </span>
         )}
       </h3>
       <div className="space-y-3">
         {section.lines.map((line, lineIndex) => {
           const layout = layouts.get(line.id);
+          const time = times[lineIndex];
           const anchored = new Set(line.events.filter(isLyricAnchor).map((e) => e.charIndex as number));
           const chorded = new Set(
             line.events.filter((e) => e.chord.trim() && e.charIndex !== undefined).map((e) => e.charIndex),
           );
+          // Lines mode: the downbeat syllable is marked; words before it (a pickup) are muted.
           const charCls = (col: number) =>
-            anchored.has(col)
-              ? 'rounded-sm bg-accent/25 underline decoration-accent decoration-2 underline-offset-4'
-              : chorded.has(col)
-                ? 'text-accent'
-                : 'hover:bg-accent/10';
+            lines
+              ? time && col === time.col
+                ? 'rounded-sm bg-accent/25 underline decoration-accent decoration-2 underline-offset-4'
+                : time && col < time.col
+                  ? 'text-ink-400 italic hover:bg-accent/10'
+                  : 'hover:bg-accent/10'
+              : anchored.has(col)
+                ? 'rounded-sm bg-accent/25 underline decoration-accent decoration-2 underline-offset-4'
+                : chorded.has(col)
+                  ? 'text-accent'
+                  : 'hover:bg-accent/10';
+          const tapChar = lines ? (col: number) => onLineStart(lineIndex, col) : (col: number) => onTap(lineIndex, col);
           const renderChar = (ch: string, col: number | null, i: number) =>
             col === null || !ch.trim() ? (
               <span key={i} className={col === null ? 'text-ink-300 dark:text-ink-600' : undefined}>
@@ -660,16 +810,89 @@ function TagSection({
                 role="button"
                 tabIndex={-1}
                 className={`cursor-pointer ${charCls(col)}`}
-                onClick={() => onTap(lineIndex, col)}
+                onClick={() => tapChar(col)}
+                title={lines ? 'Make this the downbeat (beat 1) of the line' : undefined}
               >
                 {ch}
               </span>
             );
 
+          // ── Lines mode gutter: length stepper; trailing: add / remove bars ──
+          const gutter = lines ? (
+            time ? (
+              <div className="mb-0.5 flex shrink-0 items-center rounded-md bg-ink-100 text-xs dark:bg-ink-800">
+                <button
+                  className="px-1 py-1 text-ink-500 hover:text-ink-900 disabled:opacity-30 dark:hover:text-ink-100"
+                  onClick={() => onLineLength(lineIndex, time.length - step)}
+                  disabled={time.length <= step + EPS}
+                  aria-label="One beat shorter"
+                  title="One beat shorter"
+                >
+                  <Minus size={12} />
+                </button>
+                <span className="w-6 text-center font-mono font-semibold tabular-nums" title="Beats in this line">
+                  {Math.round((time.length / step) * 100) / 100}
+                </span>
+                <button
+                  className="px-1 py-1 text-ink-500 hover:text-ink-900 dark:hover:text-ink-100"
+                  onClick={() => onLineLength(lineIndex, time.length + step)}
+                  aria-label="One beat longer"
+                  title="One beat longer"
+                >
+                  <Plus size={12} />
+                </button>
+              </div>
+            ) : (
+              <div className="w-[76px] shrink-0" />
+            )
+          ) : null;
+          const trailing =
+            lines && time ? (
+              time.instrumental ? (
+                <span className="mb-0.5 flex shrink-0 items-center gap-1 text-[0.65rem] uppercase tracking-wide text-ink-400">
+                  no words
+                <button
+                  className="btn-ghost mb-0.5 shrink-0 p-1 text-ink-400"
+                  onClick={() => onRemoveBars(lineIndex)}
+                  title="Remove these bars"
+                  aria-label="Remove these bars"
+                >
+                  <Trash2 size={14} />
+                </button>
+                </span>
+              ) : (
+                <button
+                  className="btn-ghost mb-0.5 shrink-0 whitespace-nowrap px-1.5 py-0.5 text-[0.7rem] text-ink-400"
+                  onClick={() => onAddBars(lineIndex)}
+                  title="Add bars with no words after this line (an instrumental gap)"
+                >
+                  <Plus size={12} /> Bars
+                </button>
+              )
+            ) : null;
+          // ── Chords mode gutter: fill a progression from this line ──
+          const chordGutter =
+            mode === 'chords' && !gridPart && time && patterns.length > 0 ? (
+              <div className="mb-0.5 flex shrink-0 gap-0.5">
+                {patterns.slice(0, 3).map((p) => (
+                  <button
+                    key={p.id}
+                    className="rounded px-1 py-0.5 text-[0.65rem] font-semibold text-ink-400 hover:bg-accent/15 hover:text-accent"
+                    onClick={() => onFill(p, time.start)}
+                    title={`Fill ${p.name} from this line to the end of the part`}
+                  >
+                    {p.name}▸
+                  </button>
+                ))}
+              </div>
+            ) : null;
+
           if (layout) {
             const resing = mode === 'lyrics' && line.lyric.trim() && canResingLine(section, lineIndex);
             return (
               <div key={line.id} className="flex items-end gap-1">
+                {gutter}
+                {chordGutter}
                 {mode === 'lyrics' && (
                   <button
                     className={`btn-ghost mb-0.5 shrink-0 p-1 text-ink-400 ${resing ? '' : 'invisible'}`}
@@ -684,21 +907,24 @@ function TagSection({
                   <BeatChordLine
                     layout={layout}
                     className="text-[1em]"
-                    renderLyricChar={mode === 'lyrics' ? renderChar : undefined}
+                    renderLyricChar={mode !== 'chords' ? renderChar : undefined}
                     onBeatClick={mode === 'chords' ? onBeatClick : undefined}
                     selectedBeat={selectedBeat}
                   />
                 </div>
+                {trailing}
               </div>
             );
           }
-          // Untimed line: plain. Tappable in Lyrics mode; dimmed in Chords mode.
+          // Untimed line: plain. Tappable in Lines/Lyrics mode; dimmed in Chords mode.
           return (
-            <div
-              key={line.id}
-              className={`whitespace-pre font-mono ${mode === 'chords' ? 'text-ink-400 dark:text-ink-500' : 'pl-[26px]'}`}
-            >
-              {mode === 'lyrics' ? line.lyric.split('').map((ch, i) => renderChar(ch, i, i)) : line.lyric || ' '}
+            <div key={line.id} className="flex items-end gap-1">
+              {gutter}
+              <div
+                className={`whitespace-pre font-mono ${mode === 'chords' ? 'text-ink-400 dark:text-ink-500' : mode === 'lyrics' ? 'pl-[26px]' : ''}`}
+              >
+                {mode !== 'chords' ? line.lyric.split('').map((ch, i) => renderChar(ch, i, i)) : line.lyric || ' '}
+              </div>
             </div>
           );
         })}

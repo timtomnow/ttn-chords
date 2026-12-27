@@ -18,7 +18,7 @@
 
 import { newId } from '@/lib/id';
 import { snapBeats } from '@/lib/beatEdit';
-import { beatStep, isLyricAnchor, lineSpans, makeInterp, sectionEnd } from '@/lib/beatRow';
+import { beatStep, isSyllableAnchor, lineSpans, makeInterp, sectionEnd } from '@/lib/beatRow';
 import { gridBarCount, gridToEvents } from '@/lib/chordGrid';
 import { beatsToNumber, quarterBeatsPerBar } from '@/lib/timeline';
 import type { ChordEvent, Section, TimeSignature } from '@/types';
@@ -120,7 +120,7 @@ export function placeChords(
     if (li < 0 || !p.chord.trim()) continue;
     const line = base.lines[li];
     const anchor = line.events.find(
-      (e) => isLyricAnchor(e) && near(beatsToNumber(e.beat!), p.beat),
+      (e) => isSyllableAnchor(e, line.lyric) && near(beatsToNumber(e.beat!), p.beat),
     );
     const charIndex = anchor ? anchor.charIndex : snapCol(line.lyric, interpFor(li)(p.beat));
     const list = adds.get(li) ?? [];

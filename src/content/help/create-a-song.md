@@ -9,6 +9,10 @@ A song holds its details (title, key, tempo, and so on) and a set of **parts** �
 verses, choruses, intros — each with chords over lyrics. You can start blank or
 paste existing ChordPro text.
 
+Got the lyrics and know the chord progressions? The step-by-step route is
+[Enter a new song, start to finish](/help/enter-a-new-song). It times every
+line and fills the chords for you.
+
 ## Before you start
 
 - Turn on [songwriter mode](/help/turn-on-songwriter-mode).
@@ -31,7 +35,11 @@ paste existing ChordPro text.
      a different syllable.
    - Or type them by hand as `[G]Amazing [C]grace`.
 6. Use **Add part** to add more, the kind menu to label them (Verse, Chorus, …),
-   and the drag handle to reorder.
+   and the drag handle to reorder. To break one long part in two, put the
+   cursor where the new part should start and press **Enter** until there
+   would be two empty lines in a row (three presses at the end of a line).
+7. When the parts are in, tap **Next: time lines & chords** to give each line
+   its beats.
 
 ## What you'll see
 
@@ -51,9 +59,12 @@ While the cursor is in a part's text box:
 - **Alt + ← / →** — slide that chord one letter earlier or later.
 - **Tab / Shift + Tab** — jump to the next or previous chord.
 - **Ctrl + K** (**⌘ + K** on a Mac) — insert empty brackets ready to type into.
+- **Enter** on an empty line, when it would leave two empty lines in a row —
+  split the part there. Everything below moves into a new part.
 
 ## Related guides
 
+- [Enter a new song, start to finish](/help/enter-a-new-song)
 - [Write a part as a chord grid](/help/chord-grid-parts)
 - [Arrange a song from its parts](/help/arrange-a-song)
 - [Space a song's chords evenly](/help/space-chords-evenly)

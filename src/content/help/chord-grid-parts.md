@@ -29,7 +29,9 @@ where each chord lands, so a grid part never needs beat tagging.
 4. Check the bars listed on the right, then tap **Done**.
 
 Tapping a chord in the palette row appends it to the grid, which saves typing the
-symbols out.
+symbols out. If the song has **Chord progressions**, tap one under **Insert
+progression** to add all its bars at once. That's the quick way to write an
+intro that uses the verse chords.
 
 ## What you'll see
 
@@ -43,6 +45,7 @@ chords live. Its lyrics are kept and shown beneath the chord line.
 
 ## Related guides
 
+- [Enter a new song, start to finish](/help/enter-a-new-song)
 - [Create or import a song](/help/create-a-song)
 - [Space a song's chords evenly](/help/space-chords-evenly)
 - [Play along with the Highway view](/help/highway-view)

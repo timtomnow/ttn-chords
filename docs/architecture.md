@@ -165,7 +165,23 @@ the row can't physically fit. Each line's span runs from its first timed event
 to the next line's, so a pickup and a held chord show.
 
 **Tag beats & chords** (`/songs/:id/tag-grid`, `pages/songs/TagGrid.tsx`) puts
-timing and chords onto a pasted lyric, previewed with the same layout. *Lyrics*
+timing and chords onto a pasted lyric, previewed with the same layout. It opens
+in *Lines* mode (the default; the editor's "Next: time lines & chords" button
+links here with `?mode=lines&from=edit`, and `from=edit` makes Back/Save return
+to the editor). **Lines** (`lib/lineTiming.ts`) times a whole line at once: a
+line's *start* is its earliest timed event (a lyric anchor on its downbeat
+syllable — words before it are an untimed pickup shown before the bar line),
+and its *length* runs to the next timed line's start. Every edit is "compute
+lengths, then `retime`": lines are laid end to end from the part's first start,
+each line's events (chords included) shifted by its own delta, so changing one
+line moves everything after it. An **instrumental line** is a lyric-less line
+whose start is a beat-only event (`[@16]`). Because a part ends at its last
+event's bar (`sectionEnd`/`passLength`), a last line longer than that gets an
+**end marker**: an empty-chord event after the last letter on the part's final
+beat step (`lyric[@31]`). Neither pins a lyric column —
+`beatRow.isSyllableAnchor` (an anchor on a real letter) is what the layout,
+chord placement and sing-along use; a chord-grid part is skipped by Lines mode
+and fills (its grid is recompiled in the editor). *Lyrics*
 mode: tap syllables in order to pin them to successive beats as lyric anchors
 (`lib/lyricBeats.ts`) — works on a song with no chords, and gives every line its
 place on the beat grid. **Sing along** (`pages/songs/SingAlong.tsx`,
@@ -180,8 +196,11 @@ bars to agree with any chords already timed; a re-sung line keeps its start
 beat. Anchors are replaced only on lines that got taps. *Chords* mode: select a beat (click a dot / arrow keys),
 tap a palette chord (or 1–9); `lib/chordTagging.ts` puts it on the line whose
 span holds the beat, at the anchored syllable's column or the layout's
-estimate. **Patterns** (`Song.chordPatterns`, bar-grid syntax) fill a part from
-the selected beat to its end, replacing chords in that range. A chord placed on
+estimate. **Patterns** (`Song.chordPatterns`, bar-grid syntax — written in
+the editor's *Chord progressions* card as well as here, and insertable into a
+grid part) fill a part from the selected beat to its end, replacing chords in
+that range; each part heading (*Fill part*) and each timed line (*A▸*) fills
+from its own start without selecting first. A chord placed on
 an anchored beat keeps the anchor (ChordPro `[@4][D@4]the`), so removing the
 chord brings the dot back. Known gaps: re-running Tag beats or Space treats
 lyric anchors as ordinary rhythm events, and the Highway splits lyric packets

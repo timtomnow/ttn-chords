@@ -168,3 +168,19 @@ export function chordsInText(text: string): string[] {
   }
   return out;
 }
+
+/**
+ * Does Enter at `at` split the part? Yes when the caret is on a blank line and
+ * the Enter would leave two blank lines in a row (the newlines touching the
+ * caret, plus this one, make three) — "Enter three times" after a line, or once
+ * on the single blank line between two pasted verses — and there's lyric above
+ * the caret to keep. Enter at the end of a lyric line never splits.
+ */
+export function splitsOnEnter(body: string, at: number): boolean {
+  const before = body.slice(0, at);
+  if (!before.trim()) return false;
+  const nl = (ws: string) => (ws.match(/\n/g) ?? []).length;
+  const lead = /[ \t\n]*$/.exec(before)?.[0] ?? '';
+  const trail = /^[ \t\n]*/.exec(body.slice(at))?.[0] ?? '';
+  return nl(lead) >= 1 && nl(lead) + nl(trail) >= 2;
+}

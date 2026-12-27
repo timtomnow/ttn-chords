@@ -106,7 +106,8 @@ src/
                    arrangement resolution (arrangementOf/slotsOf), uniqueChords
     spacing.ts     auto-distribute beats over a section's chords (Phase 15)
     chordGrid.ts   bar-grid chord authoring (`| G | C |`) → beat-only events
-    chordproEdit.ts caret-aware ChordPro text edits (editor shortcuts)
+    chordproEdit.ts caret-aware ChordPro text edits (editor shortcuts,
+                   incl. Enter-on-a-blank-line part split)
     music.ts       transpose / chord parsing (Phase 1) + diatonicChords
     timeline.ts    flatten per-section beats → one absolute beat timeline (Phase 12)
     beatRow.ts     chord row with bar lines + beat dots for the Beats view
@@ -117,6 +118,9 @@ src/
                    the metronome clock → lyric anchors (tested)
     chordTagging.ts Tag beats & chords (Chords mode): place chords on beats,
                    fill a part with a bar-grid pattern (Song.chordPatterns) (tested)
+    lineTiming.ts  Tag beats & chords (Lines mode): per-line lengths in beats,
+                   downbeat syllable (pickups), instrumental lines, part-end
+                   marker; edits = lengths → retime (tested)
     fretboard.ts   Fretboard tool: tunings, visible frets, scale/chord/interval
                    highlighting + degree colours (pure, tested);
                    fretboardAudio.ts is its press-and-hold synth (also

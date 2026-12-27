@@ -7,6 +7,7 @@ import {
   insertEmptyBrackets,
   moveTokenAt,
   nextTokenCaret,
+  splitsOnEnter,
   transposeTokenAt,
 } from './chordproEdit';
 
@@ -150,5 +151,22 @@ describe('insertEmptyBrackets', () => {
 describe('chordsInText', () => {
   it('lists distinct symbols in first-appearance order, ignoring beats', () => {
     expect(chordsInText('[G]a [C@2]b [G]c [Am]d [@4]e')).toEqual(['G', 'C', 'Am']);
+  });
+});
+
+describe('splitsOnEnter', () => {
+  const at = (s: string) => [s.replace('|', ''), s.indexOf('|')] as const;
+  it('splits on the third Enter after a line', () => {
+    expect(splitsOnEnter(...at('Verse one\n|'))).toBe(false);
+    expect(splitsOnEnter(...at('Verse one\n\n|'))).toBe(true);
+    expect(splitsOnEnter(...at('Verse one\n\n|\nVerse two'))).toBe(true);
+  });
+  it('splits with one Enter on the blank line between two verses', () => {
+    expect(splitsOnEnter(...at('Verse one\n|\nVerse two'))).toBe(true);
+    expect(splitsOnEnter(...at('Verse one\n  |\nVerse two'))).toBe(true);
+  });
+  it('never splits at the end of a lyric line, or with nothing above', () => {
+    expect(splitsOnEnter(...at('Verse one|\n\nVerse two'))).toBe(false);
+    expect(splitsOnEnter(...at('\n\n|Verse two'))).toBe(false);
   });
 });

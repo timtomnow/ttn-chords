@@ -25,7 +25,7 @@
 
 import { newId } from '@/lib/id';
 import { snapBeats } from '@/lib/beatEdit';
-import { isLyricAnchor } from '@/lib/beatRow';
+import { isSyllableAnchor } from '@/lib/beatRow';
 import { beatsToNumber, quarterBeatsPerBar } from '@/lib/timeline';
 import type { ChordEvent, Section, TimeSignature } from '@/types';
 
@@ -191,7 +191,8 @@ export function applySingAlong(
       ...section,
       lines: section.lines.map((l, li) =>
         touched.has(li)
-          ? { ...l, events: [...l.events.filter((e) => !isLyricAnchor(e)), ...(adds.get(li) ?? [])] }
+          ? // Syllable anchors only: a part-end marker (lib/lineTiming) survives a take.
+            { ...l, events: [...l.events.filter((e) => !isSyllableAnchor(e, l.lyric)), ...(adds.get(li) ?? [])] }
           : l,
       ),
     };
