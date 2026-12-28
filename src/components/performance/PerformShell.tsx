@@ -77,6 +77,8 @@ export function PerformShell({
   const zoomCap = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, maxFontScale ?? ZOOM_MAX));
   const shownScale = Math.min(fontScale, zoomCap);
   const onMaxFontScale = useCallback((max: number | null) => setMaxFontScale(max), []);
+  // Where a view can portal a header control (see PerformanceViewProps.headerSlot).
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [popover, setPopover] = useState<{ chord: string; anchor: { x: number; y: number } } | null>(
@@ -216,6 +218,9 @@ export function PerformShell({
             </select>
           )}
 
+          {/* View-owned header control (e.g. the Prompter's options). */}
+          <div ref={setHeaderSlot} className="flex items-center empty:hidden" />
+
           {/* View switcher */}
           <select
             className="input h-8 w-auto py-0 text-sm"
@@ -244,6 +249,7 @@ export function PerformShell({
             preferFlats={flats}
             fontScale={shownScale}
             onMaxFontScale={onMaxFontScale}
+            headerSlot={headerSlot}
             playback={{ playing, speed }}
             transport={transport}
             onReachEnd={() => setPlaying(false)}

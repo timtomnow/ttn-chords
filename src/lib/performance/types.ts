@@ -84,6 +84,12 @@ export type PerformanceViewProps = {
    * when there's no limit (and on unmount).
    */
   onMaxFontScale?: (max: number | null) => void;
+  /**
+   * A spot in the shell's top bar (beside the view menu) where a view can
+   * portal a compact control — the Prompter's options button — instead of
+   * spending a toolbar row of the stage. Null until the shell has mounted it.
+   */
+  headerSlot?: HTMLElement | null;
   /** Shared play/speed clock. Views implement motion from this. */
   playback: PlaybackState;
   /** Beat-accurate transport (metronome clock). Used by `beatClock` views. */

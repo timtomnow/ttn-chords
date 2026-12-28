@@ -14,8 +14,9 @@
 // Registers itself with the performance-view registry.
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronUp, Repeat, Rows3 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Repeat, Rows3, Settings2 } from 'lucide-react';
 import { saveSettings, useChordSounds, useSettings } from '@/db/repo';
 import { ClickableChord, type ChordClick } from '@/components/chords/ChordLine';
 import { useChordAudio } from '@/components/tools/useChordAudio';
@@ -120,6 +121,7 @@ function PrompterView({
   transport,
   onChordClick,
   onMaxFontScale,
+  headerSlot,
 }: PerformanceViewProps) {
   const navigate = useNavigate();
   const settings = useSettings();
@@ -418,6 +420,26 @@ function PrompterView({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Options pop-up: closes on Escape or a press outside it.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuTop, setMenuTop] = useState(0);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
   const wheelAcc = useRef(0);
   const touchY = useRef<number | null>(null);
 
@@ -478,107 +500,143 @@ function PrompterView({
 
   return (
     <div className="flex h-full flex-col bg-ink-50 dark:bg-ink-950">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 px-3 py-2 text-sm dark:border-ink-800">
-        <select
-          className="input h-8 w-auto py-0"
-          value=""
-          disabled={playing}
-          onChange={(e) => {
-            if (e.target.value !== '') jumpTo(Number(e.target.value));
-            e.currentTarget.selectedIndex = 0;
-          }}
-          title="Jump to part"
-        >
-          <option value="">Jump to…</option>
-          {timeline.sections.map((s, i) => (
-            <option key={`${s.entryId}#${i}`} value={i}>
-              {occurrenceLabel(timeline.sections, i)}
-            </option>
-          ))}
-        </select>
-
-        <button
-          className={['btn-secondary px-2 py-1.5', looping ? 'ring-2 ring-accent' : ''].join(' ')}
-          onClick={() => setLooping((v) => !v)}
-          aria-pressed={looping}
-          title={loop ? `Loop ${occurrenceLabel(timeline.sections, loop.span.slotIndex)}` : 'Loop part'}
-        >
-          <Repeat size={15} /> Loop
-        </button>
-
-        <label className="flex items-center gap-1 text-ink-500">
-          Count-in
-          <select
-            className="input h-8 w-auto py-0"
-            value={countInBars}
-            onChange={(e) => persist('prompterCountInBars', Number(e.target.value), setCountInBars)}
-          >
-            {COUNT_IN_BARS.map((n) => (
-              <option key={n} value={n}>
-                {n === 0 ? 'Off' : n === 1 ? '1 bar' : `${n} bars`}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1 text-ink-500">
-            Bars/line
-            <select
-              className="input h-8 w-auto py-0"
-              value={barsPerRow}
-              onChange={(e) => persist('prompterBarsPerRow', Number(e.target.value), setBarsPerRow)}
-              title="Bars on each line — the song's own lines, or a fixed number"
+      {/* Options: a button in the shell's header opens them as a pop-up, so
+          they don't take a row of the stage (which matters on a phone). */}
+      {headerSlot &&
+        createPortal(
+          <div ref={menuRef} className="relative mr-1">
+            <button
+              className={['btn-ghost p-2', menuOpen ? 'bg-ink-200 dark:bg-ink-800' : ''].join(' ')}
+              onClick={(e) => {
+                // Pinned to the screen's right edge, just under the header,
+                // so it never spills off a narrow screen.
+                setMenuTop(e.currentTarget.getBoundingClientRect().bottom + 8);
+                setMenuOpen((v) => !v);
+              }}
+              aria-expanded={menuOpen}
+              aria-haspopup="dialog"
+              aria-label="Prompter options"
+              title="Prompter options"
             >
-              {BARS_PER_ROW.map((n) => (
-                <option key={n} value={n}>
-                  {n === 0 ? 'Song' : n}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="flex items-center gap-1 rounded-xl bg-ink-100 px-1.5 py-1 dark:bg-ink-800">
-            <span className="px-1 text-xs text-ink-500">Lines</span>
-            {LINE_COUNTS.map((n) => (
-              <button
-                key={n}
-                onClick={() => persist('prompterLines', n, setLinesPref)}
-                className={[
-                  'rounded-lg px-2 py-0.5 text-xs font-medium',
-                  linesPref === n ? 'bg-accent text-accent-fg' : 'hover:bg-ink-200 dark:hover:bg-ink-700',
-                ].join(' ')}
-                title={n === 0 ? `Auto (${autoLines} on this screen)` : `${n} lines`}
+              <Settings2 size={18} />
+            </button>
+            {menuOpen && (
+              <div
+                role="dialog"
+                aria-label="Prompter options"
+                style={{ top: menuTop }}
+                className="fixed right-3 z-50 max-h-[70vh] w-72 max-w-[calc(100vw-1.5rem)] space-y-3 overflow-y-auto rounded-2xl border border-ink-200 bg-ink-50 p-3 text-sm shadow-lg dark:border-ink-800 dark:bg-ink-900"
               >
-                {n === 0 ? 'Auto' : n}
-              </button>
-            ))}
-          </div>
+                <select
+                  className="input h-9 w-full py-0"
+                  value=""
+                  disabled={playing}
+                  onChange={(e) => {
+                    if (e.target.value !== '') jumpTo(Number(e.target.value));
+                    e.currentTarget.selectedIndex = 0;
+                  }}
+                  title="Jump to part"
+                >
+                  <option value="">Jump to…</option>
+                  {timeline.sections.map((s, i) => (
+                    <option key={`${s.entryId}#${i}`} value={i}>
+                      {occurrenceLabel(timeline.sections, i)}
+                    </option>
+                  ))}
+                </select>
 
-          <div className="flex items-center gap-0.5 rounded-xl bg-ink-100 px-1 py-0.5 dark:bg-ink-800">
-            <button
-              className="rounded-lg p-1 hover:bg-ink-200 disabled:opacity-30 dark:hover:bg-ink-700"
-              onClick={() => step(-1)}
-              disabled={playing || startRow <= 0}
-              aria-label="Previous line"
-            >
-              <ChevronUp size={16} />
-            </button>
-            <span className="min-w-[3.5rem] text-center text-xs tabular-nums text-ink-500">
-              {rows.length ? `${shownRow + 1} / ${rows.length}` : '—'}
-            </span>
-            <button
-              className="rounded-lg p-1 hover:bg-ink-200 disabled:opacity-30 dark:hover:bg-ink-700"
-              onClick={() => step(1)}
-              disabled={playing || startRow >= lastRow}
-              aria-label="Next line"
-            >
-              <ChevronDown size={16} />
-            </button>
-          </div>
-        </div>
-      </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-ink-500">Start line</span>
+                  <div className="flex items-center gap-0.5 rounded-xl bg-ink-100 px-1 py-0.5 dark:bg-ink-800">
+                    <button
+                      className="rounded-lg p-1 hover:bg-ink-200 disabled:opacity-30 dark:hover:bg-ink-700"
+                      onClick={() => step(-1)}
+                      disabled={playing || startRow <= 0}
+                      aria-label="Previous line"
+                    >
+                      <ChevronUp size={16} />
+                    </button>
+                    <span className="min-w-[3.5rem] text-center text-xs tabular-nums text-ink-500">
+                      {rows.length ? `${shownRow + 1} / ${rows.length}` : '—'}
+                    </span>
+                    <button
+                      className="rounded-lg p-1 hover:bg-ink-200 disabled:opacity-30 dark:hover:bg-ink-700"
+                      onClick={() => step(1)}
+                      disabled={playing || startRow >= lastRow}
+                      aria-label="Next line"
+                    >
+                      <ChevronDown size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-ink-500">Loop</span>
+                  <button
+                    className={['btn-secondary px-2 py-1.5', looping ? 'ring-2 ring-accent' : ''].join(' ')}
+                    onClick={() => setLooping((v) => !v)}
+                    aria-pressed={looping}
+                    title={loop ? `Loop ${occurrenceLabel(timeline.sections, loop.span.slotIndex)}` : 'Loop part'}
+                  >
+                    <Repeat size={15} />{' '}
+                    {loop ? occurrenceLabel(timeline.sections, loop.span.slotIndex) : 'Part'}
+                  </button>
+                </div>
+
+                <label className="flex items-center justify-between gap-3">
+                  <span className="text-ink-500">Count-in</span>
+                  <select
+                    className="input h-8 w-auto py-0"
+                    value={countInBars}
+                    onChange={(e) => persist('prompterCountInBars', Number(e.target.value), setCountInBars)}
+                  >
+                    {COUNT_IN_BARS.map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? 'Off' : n === 1 ? '1 bar' : `${n} bars`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex items-center justify-between gap-3">
+                  <span className="text-ink-500">Bars per line</span>
+                  <select
+                    className="input h-8 w-auto py-0"
+                    value={barsPerRow}
+                    onChange={(e) => persist('prompterBarsPerRow', Number(e.target.value), setBarsPerRow)}
+                    title="Bars on each line — the song's own lines, or a fixed number"
+                  >
+                    {BARS_PER_ROW.map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? 'Song' : n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-ink-500">Lines</span>
+                  <div className="flex items-center gap-1 rounded-xl bg-ink-100 p-1 dark:bg-ink-800">
+                    {LINE_COUNTS.map((n) => (
+                      <button
+                        key={n}
+                        onClick={() => persist('prompterLines', n, setLinesPref)}
+                        className={[
+                          'rounded-lg px-2 py-0.5 text-xs font-medium',
+                          linesPref === n ? 'bg-accent text-accent-fg' : 'hover:bg-ink-200 dark:hover:bg-ink-700',
+                        ].join(' ')}
+                        title={n === 0 ? `Auto (${autoLines} on this screen)` : `${n} lines`}
+                      >
+                        {n === 0 ? 'Auto' : n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>,
+          headerSlot,
+        )}
 
       {/* Stage */}
       <div

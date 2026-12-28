@@ -21,26 +21,29 @@ first beat.
 ## Steps
 
 1. Open a song, tap **Perform**, and choose **Prompter** from the view menu.
-2. While stopped, choose where to start: use the **up/down arrows** in the
-   toolbar (or your keyboard's arrow keys, the mouse wheel, or a swipe up or
-   down), tap one of the upcoming lines, or pick a part from **Jump to…**. You
-   can step through the whole song, not just the lines on screen.
-3. Press the large **Play** button in the centre of the header. After the
+2. The Prompter's options open from the **options button** (the sliders icon)
+   in the top bar, next to the view menu. Tap outside the menu or press Esc to
+   close it.
+3. While stopped, choose where to start: swipe up or down, use your keyboard's
+   arrow keys or the mouse wheel, tap one of the upcoming lines, or use
+   **Start line** or **Jump to…** in the options. You can step through the whole
+   song, not just the lines on screen.
+4. Press the large **Play** button in the centre of the header. After the
    count-in, the beats light up and the lines roll along with the music. Press
    it again to pause. The line you paused on becomes the new start point.
-4. Use the toolbar to:
+5. Use the options to:
    - **Loop** the part the start line is in.
    - Change the **Count-in** (Off, or 1–4 bars).
-   - Set **Bars/line**: **Song** uses the song's own lines. A number cuts the
+   - Set **Bars per line**: **Song** uses the song's own lines. A number cuts the
      song into lines of exactly that many bars, which helps on a wide monitor
      (more bars) or a phone (fewer bars).
    - Set how many **Lines** are on screen. **Auto** shows 3 on taller screens
      and 2 on shorter ones.
-5. Use the zoom buttons to make the text bigger or smaller. A line with too
+6. Use the zoom buttons to make the text bigger or smaller. A line with too
    many words to fit across the screen shrinks on its own, so the other lines
    can stay big. Zoom-in stops (the button greys out) once the lines would no
    longer fit the screen's height. Show fewer **Lines** to zoom further.
-6. To hear the chords as well as the click, turn on **Play the chords** in the
+7. To hear the chords as well as the click, turn on **Play the chords** in the
    metronome settings. See [Play the chords, not just the click](/help/chord-sounds).
 
 ## What you'll see
