@@ -120,6 +120,9 @@ src/
     timeline.ts    flatten per-section beats → one absolute beat timeline (Phase 12)
     beatRow.ts     chord row with bar lines + beat dots for the Beats view
                    (interpolates between chords / lyric anchors) (tested)
+    prompterRows.ts Prompter view rows: song lines or fixed N bars per row
+                   (splits lyrics at word boundaries), absolute beat spans,
+                   lit-beat lookup (tested)
     lyricBeats.ts  Tag beats & chords (Lyrics mode): pin syllables to beats as
                    empty-chord "lyric anchor" events (tested)
     singAlong.ts   Sing-along lyric tagging: words (hyphens split) + taps on

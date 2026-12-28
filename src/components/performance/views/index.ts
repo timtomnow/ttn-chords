@@ -4,3 +4,4 @@ import './ScrollView';
 import './BeatScrollView';
 import './LyricsView';
 import './HorizontalView';
+import './PrompterView';

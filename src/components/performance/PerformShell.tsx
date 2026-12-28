@@ -4,7 +4,7 @@
 // the shell is dumb about how a view renders. Capabilities decide which
 // controls show.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -32,6 +32,9 @@ import { preferFlatsForKey } from '@/lib/music';
 import { arrangementOf, getDifficulty, sortedDifficulties } from '@/lib/song';
 import '@/components/performance/views'; // register built-in views
 import type { Song } from '@/types';
+
+const ZOOM_MIN = 0.6;
+const ZOOM_MAX = 3;
 
 export type SetlistNav = {
   index: number;
@@ -67,6 +70,13 @@ export function PerformShell({
     setlist?.difficultyId ?? song.defaultDifficultyId,
   );
   const [fontScale, setFontScale] = useState(1.25);
+  // A view's own zoom ceiling (see PerformanceViewProps.onMaxFontScale). The
+  // chosen zoom is kept as-is; what's shown and passed is capped, so switching
+  // back to a view without a ceiling restores it.
+  const [maxFontScale, setMaxFontScale] = useState<number | null>(null);
+  const zoomCap = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, maxFontScale ?? ZOOM_MAX));
+  const shownScale = Math.min(fontScale, zoomCap);
+  const onMaxFontScale = useCallback((max: number | null) => setMaxFontScale(max), []);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [popover, setPopover] = useState<{ chord: string; anchor: { x: number; y: number } } | null>(
@@ -232,7 +242,8 @@ export function PerformShell({
             difficultyId={activeDiff?.id}
             transpose={transpose}
             preferFlats={flats}
-            fontScale={fontScale}
+            fontScale={shownScale}
+            onMaxFontScale={onMaxFontScale}
             playback={{ playing, speed }}
             transport={transport}
             onReachEnd={() => setPlaying(false)}
@@ -275,11 +286,24 @@ export function PerformShell({
         )}
 
         {caps.zoom && (
-          <ControlGroup label={`${Math.round(fontScale * 100)}%`}>
-            <IconBtn onClick={() => setFontScale((s) => Math.max(0.6, +(s - 0.1).toFixed(2)))} aria="Zoom out">
+          <ControlGroup label={`${Math.round(shownScale * 100)}%`}>
+            <IconBtn
+              onClick={() => setFontScale(Math.max(ZOOM_MIN, +(shownScale - 0.1).toFixed(2)))}
+              aria="Zoom out"
+              disabled={shownScale <= ZOOM_MIN + 1e-6}
+            >
               <ZoomOut size={16} />
             </IconBtn>
-            <IconBtn onClick={() => setFontScale((s) => Math.min(3, +(s + 0.1).toFixed(2)))} aria="Zoom in">
+            <IconBtn
+              onClick={() => setFontScale(Math.min(zoomCap, +(shownScale + 0.1).toFixed(2)))}
+              aria="Zoom in"
+              disabled={shownScale >= zoomCap - 1e-6}
+              title={
+                maxFontScale !== null && shownScale >= zoomCap - 1e-6
+                  ? 'As large as this screen allows'
+                  : undefined
+              }
+            >
               <ZoomIn size={16} />
             </IconBtn>
           </ControlGroup>
@@ -435,17 +459,23 @@ function ControlGroup({ label, children }: { label: string; children: React.Reac
 function IconBtn({
   onClick,
   aria,
+  disabled,
+  title,
   children,
 }: {
   onClick: () => void;
   aria: string;
+  disabled?: boolean;
+  title?: string;
   children: React.ReactNode;
 }) {
   return (
     <button
-      className="rounded-lg p-1 hover:bg-ink-200 dark:hover:bg-ink-700"
+      className="rounded-lg p-1 hover:bg-ink-200 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-ink-700"
       onClick={onClick}
       aria-label={aria}
+      disabled={disabled}
+      title={title}
     >
       {children}
     </button>

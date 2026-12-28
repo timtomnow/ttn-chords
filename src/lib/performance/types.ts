@@ -77,6 +77,13 @@ export type PerformanceViewProps = {
   preferFlats: boolean;
   /** Font size multiplier from the shell's zoom control (0.5–3). */
   fontScale: number;
+  /**
+   * A view whose text can't usefully grow past some zoom (the Prompter, which
+   * must fit its rows in the height) reports that limit here; the shell then
+   * caps the zoom it shows and passes, and stops zoom-in at it. Report null
+   * when there's no limit (and on unmount).
+   */
+  onMaxFontScale?: (max: number | null) => void;
   /** Shared play/speed clock. Views implement motion from this. */
   playback: PlaybackState;
   /** Beat-accurate transport (metronome clock). Used by `beatClock` views. */

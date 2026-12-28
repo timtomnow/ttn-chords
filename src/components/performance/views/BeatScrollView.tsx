@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AudioLines, Tags } from 'lucide-react';
-import { ScrollFrame } from './ScrollView';
+import { SCROLL_LINE_SIZE, ScrollFrame } from './ScrollView';
 import { BeatChordLine } from '@/components/chords/BeatChordLine';
 import { ChordLine, type ChordClick } from '@/components/chords/ChordLine';
 import { useSettings } from '@/db/repo';
@@ -41,7 +41,12 @@ function BeatSection({
       {section.lines.map((line) => {
         const layout = layouts.get(line.id);
         return layout ? (
-          <BeatChordLine key={line.id} layout={layout} onChordClick={onChordClick} />
+          <BeatChordLine
+            key={line.id}
+            layout={layout}
+            onChordClick={onChordClick}
+            className={SCROLL_LINE_SIZE}
+          />
         ) : (
           <ChordLine
             key={line.id}
@@ -49,6 +54,7 @@ function BeatSection({
             transpose={transpose}
             preferFlats={preferFlats}
             onChordClick={onChordClick}
+            className={SCROLL_LINE_SIZE}
           />
         );
       })}

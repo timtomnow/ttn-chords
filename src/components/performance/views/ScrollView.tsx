@@ -14,6 +14,13 @@ import type { PerformanceViewProps } from '@/lib/performance/types';
 import type { ArrangementSlot } from '@/lib/song';
 
 /**
+ * Size of a chords-over-lyrics line inside the frame. Relative to the frame's
+ * zoomed font size (`fontScale` rem), so the zoom control scales the lines as
+ * well as the part headers; at the default 125% it equals the old `text-sm`.
+ */
+export const SCROLL_LINE_SIZE = 'text-[0.7em]';
+
+/**
  * The Scroll view's frame — auto-scroll, zoom, section headers, rhythm charts —
  * with the section body swappable, so a variant (the Beats view) only supplies
  * how a section's lines are drawn. `renderLines` gets the slot and the total
@@ -132,6 +139,7 @@ export function ScrollFrame({
                         transpose={transpose + slot.transpose}
                         preferFlats={preferFlats}
                         onChordClick={onChordClick}
+                        className={SCROLL_LINE_SIZE}
                       />
                     ))}
               </div>

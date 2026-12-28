@@ -664,6 +664,12 @@ export type AppSettings = {
   horizontalCountInBars?: number;
   /** Bar-number label size in the Highway view. Default 'sm'. Additive. */
   horizontalBarSize?: 'sm' | 'md' | 'lg';
+  /** Prompter view: rows on screen (0 = auto — 3 on tall screens, 2 on short). Additive. */
+  prompterLines?: number;
+  /** Prompter view: bars per row (0 = the song's own lines). Additive. */
+  prompterBarsPerRow?: number;
+  /** Prompter view: count-in in whole bars (0–4). Additive. */
+  prompterCountInBars?: number;
   defaultTimeSignature?: TimeSignature;
   defaultTempo?: number;
   /**

@@ -195,8 +195,12 @@ The shell owns one metronome and passes a `Transport` (`getPosition` read off
 the audio clock, tempo, time signature) to views. `lib/timeline.ts`
 `buildTimeline()` flattens per-section beats into one absolute timeline
 (effective tempo/time-signature per section, whole-bar rounding, arrangement
-slots end-to-end). The **Highway** view scrolls locked to that transport;
-**Tag beats** converts taps to section-relative beats snapped to 1/16.
+slots end-to-end). The **Highway** view scrolls locked to that transport, and
+so does the **Prompter**: Beats-style rows (`lib/prompterRows.ts` — the song's
+own lines or fixed N bars per row, lyrics split at word boundaries) shown a few
+at a time, the sounding beat lit, rolling up one row so the glide lands on the
+next row's first beat. Its motion is one rAF loop writing transforms directly;
+React re-renders only per row/beat. **Tag beats** converts taps to section-relative beats snapped to 1/16.
 
 The **Beats** view (experimental; `ScrollFrame` from the Scroll view with a
 different line renderer) draws bar lines and a dot per beat step (quarter in

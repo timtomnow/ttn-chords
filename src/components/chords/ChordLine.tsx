@@ -18,11 +18,14 @@ export function ChordLine({
   transpose = 0,
   preferFlats = false,
   onChordClick,
+  className = 'text-sm',
 }: {
   line: Line;
   transpose?: number;
   preferFlats?: boolean;
   onChordClick?: ChordClick;
+  /** Text size (default `text-sm`; performance views pass an em size so zoom scales it). */
+  className?: string;
 }) {
   const anchored = line.events
     .filter((e) => e.charIndex !== undefined && e.chord)
@@ -42,7 +45,7 @@ export function ChordLine({
   const show = (sym: string) => transposeChordSymbol(sym, transpose, preferFlats);
 
   return (
-    <div className="font-mono text-sm leading-tight">
+    <div className={`font-mono leading-tight ${className}`}>
       <div className="whitespace-pre font-semibold text-accent">
         {renderChordRow(chordRow, onChordClick)}
         {trailing.length > 0 && (
