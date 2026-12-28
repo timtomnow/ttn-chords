@@ -100,7 +100,9 @@ src/
     accent.ts      accent palette + applyAccent()
     tags.ts        tag normalize/add/remove
     ttnBackup.ts   window.TTNBackupAdapter install + restore opener
-    chords/        bundled chord library + instrument defaults (Phase 1)
+    chords/        bundled chord library + instrument defaults (Phase 1);
+                   voicings.ts generates guitar/ukulele shapes for the basic
+                   types in every key (tested)
     library/       static starter-library bundles + opt-in import planner (Phase 13)
     song.ts        difficulty-variant resolvers (sectionsOf/getDifficulty),
                    arrangement resolution (arrangementOf/slotsOf), uniqueChords

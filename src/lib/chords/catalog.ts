@@ -1,24 +1,33 @@
 // Lists the "standard" chord diagrams an instrument ships with, for the
-// Chord Diagrams browser tool. Fretted builtins (guitar, ukulele) expose their
-// bundled library keys in their teaching order. Computed instruments (bass,
-// piano, and custom keyboards) have no fixed library — every chord is derived
-// on demand — so we offer a common teaching vocabulary that resolveChord() can
-// compute. Custom fretted instruments ship nothing, so they return [].
+// Chord Diagrams browser tool. Guitar, ukulele and piano (and custom keyboards)
+// get the basic chord types in all twelve keys — every one resolves, from the
+// library or a generated / computed shape. Bass diagrams are just the root
+// note, so it lists the twelve roots. Custom fretted instruments ship nothing.
 
 import { mod12, parseChordSymbol, type PitchClass } from '@/lib/music';
 import { BUILTIN_BASS, BUILTIN_GUITAR, BUILTIN_PIANO, BUILTIN_UKULELE, type InstrumentInfo } from './instruments';
-import { GUITAR_CHORDS } from './guitar';
-import { UKULELE_CHORDS } from './ukulele';
+import { TYPE_SUFFIX, basicChord, type ChordType } from './voicings';
 
-// A compact, teaching-friendly chord vocabulary for instruments whose diagrams
-// are computed rather than bundled (bass roots, piano voicings).
-export const COMMON_CHORD_NAMES: string[] = [
-  'C', 'D', 'E', 'F', 'G', 'A', 'B',
-  'Cm', 'Dm', 'Em', 'Fm', 'Gm', 'Am', 'Bm',
-  'C7', 'D7', 'E7', 'G7', 'A7', 'B7',
-  'Cmaj7', 'Dmaj7', 'Fmaj7', 'Gmaj7', 'Amaj7',
-  'Am7', 'Dm7', 'Em7',
-];
+/** One spelling per pitch class — the common one (C#, Eb, F#, Ab, Bb). */
+export const ROOT_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+/** The basic types every key gets, in teaching order. */
+const BASIC_TYPES: ChordType[] = ['maj', 'm', '7', 'maj7', 'dim', 'sus2', 'sus4'];
+
+/** Every basic chord in every key, grouped by type (all majors, then minors, …). */
+export const COMMON_CHORD_NAMES: string[] = BASIC_TYPES.flatMap((t) =>
+  ROOT_NAMES.map((r) => r + TYPE_SUFFIX[t]),
+);
+
+/** The same pitch, spelled the other way ("Bb" → "A#"), or null for naturals. */
+export function enharmonicName(name: string): string | null {
+  const m = /^([A-G])([#b])(.*)$/.exec(name);
+  if (!m) return null;
+  const letters = 'CDEFGAB';
+  const i = letters.indexOf(m[1]);
+  const alt = m[2] === '#' ? `${letters[(i + 1) % 7]}b` : `${letters[(i + 6) % 7]}#`;
+  return alt + m[3];
+}
 
 /**
  * The standard chord names available for an instrument, in display order.
@@ -30,12 +39,11 @@ export function standardChordNames(
 ): string[] {
   switch (instrumentId) {
     case BUILTIN_GUITAR:
-      return Object.keys(GUITAR_CHORDS);
     case BUILTIN_UKULELE:
-      return Object.keys(UKULELE_CHORDS);
-    case BUILTIN_BASS:
     case BUILTIN_PIANO:
       return COMMON_CHORD_NAMES;
+    case BUILTIN_BASS:
+      return ROOT_NAMES;
     default:
       // Custom keyboards still compute shapes; custom fretted ship nothing.
       return instrument?.kind === 'keyboard' ? COMMON_CHORD_NAMES : [];
@@ -68,9 +76,23 @@ function triadFamily(quality: string): TriadFamily {
   return 'maj';
 }
 
-/** A 7th or richer extension (vs. a plain triad / power / sus chord). */
-function isExtended(quality: string): boolean {
-  return /(?:6|7|9|11|13|add)/.test(quality);
+/** The chord-type checkboxes of the browser; anything else is 'other'. */
+export type ChordFilter = 'maj' | 'm' | '7' | 'maj7' | 'dim' | 'sus4' | 'sus2' | 'other';
+
+export const CHORD_FILTERS: { value: ChordFilter; label: string }[] = [
+  { value: 'maj', label: 'Major' },
+  { value: 'm', label: 'Minor' },
+  { value: '7', label: '7' },
+  { value: 'maj7', label: 'maj7' },
+  { value: 'dim', label: 'dim' },
+  { value: 'sus4', label: 'sus4' },
+  { value: 'sus2', label: 'sus2' },
+];
+
+/** Which checkbox a chord name falls under (m7, aug, 9ths, slash chords… → 'other'). */
+export function chordFilterOf(name: string): ChordFilter {
+  const t = basicChord(name)?.type;
+  return t && t !== 'm7' ? t : 'other';
 }
 
 // Diatonic chords of a major key: scale-degree offset + its triad quality.
@@ -100,14 +122,14 @@ function isInKey(rootPc: PitchClass, quality: string, keyPc: PitchClass): boolea
 export function arrangeChords<T>(
   items: T[],
   getName: (item: T) => string,
-  opts: { keyPc?: PitchClass | null; includeSevenths?: boolean; sort?: ChordSort } = {},
+  opts: { keyPc?: PitchClass | null; types?: ChordFilter[] | null; sort?: ChordSort } = {},
 ): T[] {
-  const { keyPc = null, includeSevenths = true, sort = 'library' } = opts;
+  const { keyPc = null, types = null, sort = 'library' } = opts;
 
   const filtered = items.filter((item) => {
+    if (types && !types.includes(chordFilterOf(getName(item)))) return false;
     const parsed = parseChordSymbol(getName(item));
     if (!parsed) return keyPc === null; // keep unparseable names only when not key-filtering
-    if (!includeSevenths && isExtended(parsed.quality)) return false;
     if (keyPc !== null && !isInKey(parsed.rootPc, parsed.quality, keyPc)) return false;
     return true;
   });

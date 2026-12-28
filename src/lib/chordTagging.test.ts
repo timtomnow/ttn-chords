@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPattern,
+  beatAnchor,
   chordAt,
   placeChord,
+  reanchorBeat,
   removeChordAt,
   sectionSteps,
   usedChords,
@@ -92,5 +94,35 @@ describe('helpers', () => {
   it('usedChords lists chords in reading order, without timing dots', () => {
     const s = sec([['a b c', [ev('D', 2, 4), ev('G', 0, 0), ev('.', 1, 2)]]]);
     expect(usedChords([s])).toEqual(['G', 'D']);
+  });
+});
+
+describe('re-anchoring a beat', () => {
+  it('reports a chord’s letter and the range between its timed neighbours', () => {
+    const s = placeChord(tagged(), TS, 2, 'G').section; // on "grace" (col 8)
+    // Neighbours on line 0: col 0 (beat 0) and col 14 (beat 4).
+    expect(beatAnchor(s, TS, 0, 2)).toEqual({ col: 8, tied: true, lo: 1, hi: 13 });
+  });
+
+  it('moves a chord (and the anchor under it) to another letter, keeping its beat', () => {
+    const s = reanchorBeat(placeChord(tagged(), TS, 2, 'G').section, TS, 0, 2, 10);
+    const onBeat = s.lines[0].events.filter((e) => beatsToNumber(e.beat!) === 2);
+    expect(onBeat.map((e) => [e.chord, e.charIndex])).toEqual([
+      ['', 10],
+      ['G', 10],
+    ]);
+  });
+
+  it('ties a bare beat dot to a letter as a lyric anchor', () => {
+    // Beat 1 on line 0 is untied: estimated between "A"(0) and "g"(8).
+    expect(beatAnchor(tagged(), TS, 0, 1)).toMatchObject({ tied: false, lo: 1, hi: 7 });
+    const s = reanchorBeat(tagged(), TS, 0, 1, 2);
+    expect(s.lines[0].events.find((e) => beatsToNumber(e.beat!) === 1)).toMatchObject({ chord: '', charIndex: 2 });
+  });
+
+  it('refuses a column past a neighbour or on a space', () => {
+    const s = tagged();
+    expect(reanchorBeat(s, TS, 0, 2, 15)).toBe(s); // past "how" (col 14, beat 4)
+    expect(reanchorBeat(s, TS, 0, 2, 7)).toBe(s); // the space before "grace"
   });
 });

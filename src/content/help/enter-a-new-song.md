@@ -91,7 +91,21 @@ the cursor.
    the end of the part.
 4. To change a single chord, click its beat (or a dot) and tap a chord in the
    palette. **Remove chord** clears it.
-5. Tap **Save**. You're taken back to the song editor.
+5. **Chord or beat on the wrong syllable** (common after Sing along)? Press
+   and hold it in the chord row. The letter it's tied to lights up. Slide
+   to the right letter and let go. The beat stays the same; only the syllable
+   it sits over changes.
+6. Tap **Save**. You're taken back to the song editor.
+
+### When a part's lyrics start in the previous part's last bar
+
+A chorus often starts with a sung pickup ("And I…") while the verse's last
+chord is still ringing. Don't move that bar: keep each part's chords on its
+own bars, and start the chorus's first lyric line with the pickup words.
+In **Lines** mode, tap the word that lands on the chorus's beat 1. The words
+before it show before the first bar line, and they take the end of whatever
+plays before the chorus. That works every time the chorus is played, so it
+stays reusable.
 
 ### 7. Set the play order
 

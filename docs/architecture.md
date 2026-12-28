@@ -120,7 +120,13 @@ repeat brackets).
 ### Bundled vs. user data
 - Common chord charts and default instruments ship as **static data** in
   `src/lib/chords/`; the `instruments` / `chordDefinitions` tables hold only
-  user-created or overridden entries.
+  user-created or overridden entries. Guitar and ukulele resolve the basic types
+  (maj, m, 7, maj7, m7, dim, sus2, sus4) in **every key** (`chords/voicings.ts`):
+  the library shape matched by pitch (A# finds Bb), else guitar's standard
+  movable E/A (and D for sus) forms moved up the neck as barres, else for
+  ukulele the lowest four-string voicing sounding every chord tone within a
+  four-fret span. Piano and bass compute from chord tones. The Chord Diagrams
+  browser lists those seven types × 12 roots (bass: the 12 roots).
 - **Starter library bundles** (`src/lib/library/`) are opt-in: syncing imports a
   bundle's songs as real rows. Conflicts (same title + artist) prompt overwrite
   vs. `_N` duplicate (`planBundleImport`, unit-tested).
@@ -200,7 +206,15 @@ estimate. **Patterns** (`Song.chordPatterns`, bar-grid syntax — written in
 the editor's *Chord progressions* card as well as here, and insertable into a
 grid part) fill a part from the selected beat to its end, replacing chords in
 that range; each part heading (*Fill part*) and each timed line (*A▸*) fills
-from its own start without selecting first. A chord placed on
+from its own start without selecting first. **Re-anchoring**: press-and-hold
+a chord or beat dot in the chord row (`BeatChordLine` `reanchor`), slide along
+the lyric and release to tie that beat to another letter —
+`chordTagging.beatAnchor`/`reanchorBeat` keep the beat, move the chord (and
+the lyric anchor sharing its beat) or turn a bare dot into a lyric anchor, and
+only within the columns of the beat's timed neighbours on the line. A lyric
+pickup into a part is the words before its first line's downbeat: they are
+untimed, drawn before the bar line, and the Highway's lyric packets append
+them to the previous part's last chord, so parts never need to overlap a bar. A chord placed on
 an anchored beat keeps the anchor (ChordPro `[@4][D@4]the`), so removing the
 chord brings the dot back. Known gaps: re-running Tag beats or Space treats
 lyric anchors as ordinary rhythm events, and the Highway splits lyric packets

@@ -203,3 +203,75 @@ export function usedChords(sections: Section[]): string[] {
     }
   return [...seen];
 }
+
+// ── Re-anchoring: slide a beat onto another syllable ──
+// After Sing along (or a pattern fill) a chord or a beat can sit one syllable
+// off. Re-anchoring keeps the BEAT and changes only which letter it's tied to:
+// a chord (and any lyric anchor sharing its beat) moves its `charIndex`; a bare
+// beat dot becomes a lyric anchor on the chosen letter. Order is kept: a beat
+// can only move between the columns of its timed neighbours on the line.
+
+const isFix = (lyric: string) => (e: ChordEvent) =>
+  e.beat !== undefined && e.charIndex !== undefined && (e.chord.trim().length > 0 || isSyllableAnchor(e, lyric));
+
+export type BeatAnchor = {
+  /** The letter the beat is tied to now (or, untied, the layout's estimate). */
+  col: number;
+  /** Whether that's a real tie (an event on the letter) rather than an estimate. */
+  tied: boolean;
+  /** Inclusive column range it may move to. */
+  lo: number;
+  hi: number;
+};
+
+/** What a beat on one line is tied to, and where it may slide. Null on a line with no lyric. */
+export function beatAnchor(
+  section: Section,
+  ts: TimeSignature,
+  lineIndex: number,
+  beat: number,
+): BeatAnchor | null {
+  const line = section.lines[lineIndex];
+  if (!line || !line.lyric.trim()) return null;
+  const fixes = line.events.filter(isFix(line.lyric));
+  const own = fixes.find((e) => near(beatsToNumber(e.beat!), beat));
+  let lo = 0;
+  let hi = line.lyric.length - 1;
+  for (const e of fixes) {
+    const b = beatsToNumber(e.beat!);
+    if (near(b, beat)) continue;
+    if (b < beat) lo = Math.max(lo, (e.charIndex as number) + 1);
+    else hi = Math.min(hi, (e.charIndex as number) - 1);
+  }
+  if (lo > hi) return null;
+  let col: number;
+  if (own) col = own.charIndex as number;
+  else {
+    const span = lineSpans(section, ts).get(line.id);
+    const est = span ? makeInterp(line, span.start, span.end, beatStep(ts))(beat) : lo;
+    col = snapCol(line.lyric, est) ?? lo;
+  }
+  return { col: Math.min(Math.max(col, lo), hi), tied: Boolean(own), lo, hi };
+}
+
+/**
+ * Tie a beat on one line to the letter at `col` (keeping the beat). Returns
+ * the section unchanged if `col` isn't a letter inside the allowed range.
+ */
+export function reanchorBeat(
+  section: Section,
+  ts: TimeSignature,
+  lineIndex: number,
+  beat: number,
+  col: number,
+): Section {
+  const a = beatAnchor(section, ts, lineIndex, beat);
+  const line = section.lines[lineIndex];
+  if (!a || col < a.lo || col > a.hi || !/\S/.test(line.lyric[col] ?? '')) return section;
+  const fix = isFix(line.lyric);
+  const onBeat = (e: ChordEvent) => fix(e) && near(beatsToNumber(e.beat!), beat);
+  const events = line.events.some(onBeat)
+    ? line.events.map((e) => (onBeat(e) ? { ...e, charIndex: col } : e))
+    : [...line.events, { id: newId(), chord: '', charIndex: col, beat: snapBeats(beat) }];
+  return { ...section, lines: section.lines.map((l, i) => (i === lineIndex ? { ...l, events } : l)) };
+}

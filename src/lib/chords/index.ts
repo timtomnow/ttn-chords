@@ -1,7 +1,9 @@
 // Chord-chart resolution: given an instrument and a chord symbol, return a
 // renderable diagram. Resolution order:
 //   1. A user ChordDefinition (override / custom) for this instrument + name.
-//   2. The bundled library (guitar, ukulele) or a computed shape (bass, piano).
+//   2. The bundled library (guitar, ukulele — matched by pitch, so A# finds Bb),
+//      then a generated shape for the basic types in any key (`voicings.ts`), or
+//      a computed shape (bass, piano).
 //   3. null — caller shows just the chord name with no diagram.
 //
 // The Phase-4 renderers consume `ResolvedChart`. Nothing here touches the DB;
@@ -19,17 +21,24 @@ import {
 import { GUITAR_CHORDS } from './guitar';
 import { UKULELE_CHORDS } from './ukulele';
 import { computeBassRootShape, computePianoShape } from './compute';
+import { guitarChord, ukuleleChord } from './voicings';
 
 export * from './instruments';
 export { GUITAR_CHORDS } from './guitar';
 export { UKULELE_CHORDS } from './ukulele';
 export { computeBassRootShape, computePianoShape } from './compute';
+export { guitarChord, ukuleleChord, basicChord } from './voicings';
 export {
   standardChordNames,
   COMMON_CHORD_NAMES,
+  ROOT_NAMES,
+  enharmonicName,
   arrangeChords,
+  chordFilterOf,
+  CHORD_FILTERS,
   KEY_LABELS,
   type ChordSort,
+  type ChordFilter,
 } from './catalog';
 
 export type ResolvedChart =
@@ -73,17 +82,14 @@ export function resolveChord(
   const info = opts.instrument ?? getInstrumentInfo(instrumentId);
 
   switch (instrumentId) {
-    case BUILTIN_GUITAR: {
-      const shape = GUITAR_CHORDS[name];
-      return shape
-        ? { kind: 'fretted', instrumentId, name, source: 'bundled', fretted: shape }
-        : null;
-    }
+    case BUILTIN_GUITAR:
     case BUILTIN_UKULELE: {
-      const shape = UKULELE_CHORDS[name];
-      return shape
-        ? { kind: 'fretted', instrumentId, name, source: 'bundled', fretted: shape }
-        : null;
+      const lib = instrumentId === BUILTIN_GUITAR ? GUITAR_CHORDS : UKULELE_CHORDS;
+      if (lib[name]) {
+        return { kind: 'fretted', instrumentId, name, source: 'bundled', fretted: lib[name] };
+      }
+      const shape = instrumentId === BUILTIN_GUITAR ? guitarChord(name) : ukuleleChord(name);
+      return shape ? { kind: 'fretted', instrumentId, name, source: 'computed', fretted: shape } : null;
     }
     case BUILTIN_BASS: {
       const shape = computeBassRootShape(name, info?.tuning);

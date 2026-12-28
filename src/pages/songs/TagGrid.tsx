@@ -46,9 +46,11 @@ import {
 } from '@/lib/lyricBeats';
 import {
   applyPattern,
+  beatAnchor,
   chordAt,
   patternLength,
   placeChord,
+  reanchorBeat,
   removeChordAt,
   sectionSteps,
   usedChords,
@@ -552,6 +554,10 @@ function Tagger({ song }: { song: Song }) {
             <p className="hidden text-xs text-ink-400 md:block">
               Keys: ←/→ beat · ↑/↓ or Shift+←/→ bar · 1–9 chord · Delete removes · Esc deselects
             </p>
+            <p className="text-xs text-ink-400">
+              Chord or beat on the wrong syllable? Press and hold it, slide to the right letter, and
+              let go — the beat stays, only the syllable changes.
+            </p>
 
             <details className="rounded-md bg-ink-50 p-2 dark:bg-ink-800/50" open={patterns.some((p) => p.grid)}>
               <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wide text-ink-500">
@@ -652,6 +658,9 @@ function Tagger({ song }: { song: Song }) {
             onRemoveBars={(lineIndex) => sectionEdit(sectionIndex, (s, ts) => removeInstrumental(s, ts, lineIndex))}
             patterns={usablePatterns}
             onFill={(p, beat) => fill(p, { sectionIndex, beat })}
+            onReanchor={(lineIndex, beat, col) =>
+              sectionEdit(sectionIndex, (s, ts) => reanchorBeat(s, ts, lineIndex, beat, col))
+            }
           />
         ))}
       </div>
@@ -679,6 +688,7 @@ function TagSection({
   onRemoveBars,
   patterns,
   onFill,
+  onReanchor,
 }: {
   sectionIndex: number;
   section: Section;
@@ -699,6 +709,7 @@ function TagSection({
   onRemoveBars: (lineIndex: number) => void;
   patterns: ChordPattern[];
   onFill: (p: ChordPattern, beat: number) => void;
+  onReanchor: (lineIndex: number, beat: number, col: number) => void;
 }) {
   const layouts = useMemo(
     () => layoutSectionBeats(section, ts, (c) => transposeChordSymbol(c, 0, preferFlats)),
@@ -910,6 +921,14 @@ function TagSection({
                     renderLyricChar={mode !== 'chords' ? renderChar : undefined}
                     onBeatClick={mode === 'chords' ? onBeatClick : undefined}
                     selectedBeat={selectedBeat}
+                    reanchor={
+                      mode === 'chords' && !gridPart && line.lyric.trim()
+                        ? {
+                            info: (beat) => beatAnchor(section, ts, lineIndex, beat),
+                            commit: (beat, col) => onReanchor(lineIndex, beat, col),
+                          }
+                        : undefined
+                    }
                   />
                 </div>
                 {trailing}

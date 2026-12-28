@@ -7,6 +7,8 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Segmented } from '@/components/tools/FretboardSetup';
+import { noteName } from '@/lib/music';
 import { ChordChart } from '@/components/chords/ChordChart';
 import { CustomChordEditor } from '@/components/chords/CustomChordEditor';
 import {
@@ -16,12 +18,16 @@ import {
   useUserInstruments,
 } from '@/db/repo';
 import {
+  BUILTIN_BASS,
   BUILTIN_GUITAR,
-  KEY_LABELS,
+  CHORD_FILTERS,
+  chordFilterOf,
   allInstruments,
   arrangeChords,
+  enharmonicName,
   resolveChord,
   standardChordNames,
+  type ChordFilter,
   type ChordSort,
   type ResolvedChart,
 } from '@/lib/chords';
@@ -50,8 +56,12 @@ export function ChordDiagramsPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [keyPc, setKeyPc] = useState<number | null>(null);
-  const [includeSevenths, setIncludeSevenths] = useState(true);
+  // Chord types shown (all ticked by default).
+  const [types, setTypes] = useState<ChordFilter[]>(() => [...CHORD_FILTERS.map((f) => f.value), 'other']);
   const [sort, setSort] = useState<ChordSort>('library');
+  // ♭ / ♯ spelling of the standard charts, starting from the Fretboard tool's choice.
+  const [flatsPick, setFlats] = useState<boolean | null>(null);
+  const flats = flatsPick ?? settings?.fretboard?.preferFlats ?? true;
   const [editor, setEditor] = useState<EditorState | null>(null);
 
   // Prefer an explicit pick, then "my instrument", then guitar — and fall back
@@ -61,6 +71,14 @@ export function ChordDiagramsPage() {
   const instrument =
     instruments.find((i) => i.id === preferredId) ?? instruments[0];
   const instrumentId = instrument?.id ?? BUILTIN_GUITAR;
+  // Bass charts are root notes only, so chord types don't apply.
+  const typeFilter = instrumentId === BUILTIN_BASS ? null : types;
+  // An "Other" box only when there are custom charts outside the seven types.
+  const hasOther = (userDefs ?? []).some(
+    (d) => d.instrumentId === instrumentId && chordFilterOf(d.name) === 'other',
+  );
+  const toggleType = (t: ChordFilter) =>
+    setTypes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
 
   // Standard (bundled / computed) charts for this instrument.
   const standard = useMemo<ResolvedChart[]>(() => {
@@ -68,12 +86,12 @@ export function ChordDiagramsPage() {
     const names = arrangeChords(
       standardChordNames(instrumentId, instrument),
       (n) => n,
-      { keyPc, includeSevenths, sort },
+      { keyPc, types: typeFilter, sort },
     );
     return names
-      .map((name) => resolveChord(instrumentId, name, { instrument }))
+      .map((name) => resolveChord(instrumentId, spell(name, flats), { instrument }))
       .filter((c): c is ResolvedChart => c !== null);
-  }, [instrumentId, instrument, keyPc, includeSevenths, sort]);
+  }, [instrumentId, instrument, keyPc, typeFilter, sort, flats]);
 
   // User-added charts for this instrument, with their definitions for editing.
   const custom = useMemo<{ def: ChordDefinition; chart: ResolvedChart }[]>(() => {
@@ -81,7 +99,7 @@ export function ChordDiagramsPage() {
     const defs = arrangeChords(
       userDefs.filter((d) => d.instrumentId === instrumentId),
       (d) => d.name,
-      { keyPc, includeSevenths, sort },
+      { keyPc, types: typeFilter, sort },
     );
     return defs
       .map((def) => {
@@ -89,7 +107,7 @@ export function ChordDiagramsPage() {
         return chart ? { def, chart } : null;
       })
       .filter((x): x is { def: ChordDefinition; chart: ResolvedChart } => x !== null);
-  }, [instrumentId, instrument, userDefs, keyPc, includeSevenths, sort]);
+  }, [instrumentId, instrument, userDefs, keyPc, typeFilter, sort]);
 
   if (!settings) return <p className="text-sm text-ink-500">Loading…</p>;
 
@@ -138,9 +156,9 @@ export function ChordDiagramsPage() {
             onChange={(e) => setKeyPc(e.target.value === '' ? null : Number(e.target.value))}
           >
             <option value="">All keys</option>
-            {KEY_LABELS.map((label, pc) => (
+            {Array.from({ length: 12 }, (_, pc) => (
               <option key={pc} value={pc}>
-                {label} major
+                {noteName(pc, flats)} major
               </option>
             ))}
           </select>
@@ -161,20 +179,53 @@ export function ChordDiagramsPage() {
           </select>
         </label>
 
-        <label className="flex h-9 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-accent"
-            checked={includeSevenths}
-            onChange={(e) => setIncludeSevenths(e.target.checked)}
-          />
-          Show 7th &amp; extended chords
-        </label>
+        <Segmented
+          label="Note names"
+          className="w-24"
+          value={flats}
+          onChange={setFlats}
+          options={[
+            { value: true, label: <span className="text-lg leading-none">♭</span>, title: 'Flats (B♭)' },
+            { value: false, label: <span className="text-lg leading-none">♯</span>, title: 'Sharps (A♯)' },
+          ]}
+        />
+
       </div>
+
+      {typeFilter && (
+        <fieldset className="-mt-3 mb-6">
+          <legend className="label mb-1">Chord types</legend>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {[...CHORD_FILTERS, ...(hasOther ? [{ value: 'other' as const, label: 'Other' }] : [])].map((f) => (
+              <label key={f.value} className="flex cursor-pointer items-center gap-1.5 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-accent"
+                  checked={types.includes(f.value)}
+                  onChange={() => toggleType(f.value)}
+                />
+                {f.label}
+              </label>
+            ))}
+            <button
+              className="btn-ghost px-1.5 py-0.5 text-xs"
+              onClick={() =>
+                setTypes(
+                  CHORD_FILTERS.every((f) => types.includes(f.value))
+                    ? []
+                    : [...CHORD_FILTERS.map((f) => f.value), 'other'],
+                )
+              }
+            >
+              {CHORD_FILTERS.every((f) => types.includes(f.value)) ? 'None' : 'All'}
+            </button>
+          </div>
+        </fieldset>
+      )}
 
       <ChartSection
         title="Standard"
-        hint="Ships with the app."
+        hint="Every key; sharps and flats are the same chord."
         charts={standard.map((chart) => ({
           chart,
           // Seed the editor from the standard shape so it can be customized.
@@ -283,4 +334,11 @@ function ChartSection({
       )}
     </section>
   );
+}
+
+/** A chord name respelled to sharps or flats ("Bb" ↔ "A#"); naturals unchanged. */
+function spell(name: string, flats: boolean): string {
+  const acc = /^[A-G]([#b])/.exec(name)?.[1];
+  if (!acc || (acc === 'b') === flats) return name;
+  return enharmonicName(name) ?? name;
 }
