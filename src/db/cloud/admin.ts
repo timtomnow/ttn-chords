@@ -1,17 +1,14 @@
 // Admin + redemption operations.
 //  * redeemCode — calls the redeem-code Edge Function (service-role server side),
 //    then refreshes the user's entitlement-derived caches.
-//  * Admin CRUD for bundles, bundle songs, access codes, and direct grants —
+//  * Admin CRUD for bundles (groups), access codes, and direct grants —
 //    plain Supabase writes gated by RLS (is_admin()).
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase/client';
-import { newId } from '@/lib/id';
 import type { AccessCode, Bundle } from '@/lib/supabase/types';
-import type { Json } from '@/lib/supabase/types';
-import type { Song } from '@/types';
 import { CloudList, useCloudList } from './reactive';
-import { entitledSongsList } from './songs';
+import { catalogList } from './songs';
 import { entitlementsList, storefrontList } from './bundles';
 import { createNotification, notificationsList } from './notifications';
 
@@ -38,7 +35,7 @@ export async function redeemCode(code: string): Promise<{ bundleId: string }> {
   // plus the inbox so the redemption notification appears.
   await Promise.all([
     entitlementsList.refresh(),
-    entitledSongsList.refresh(),
+    catalogList.refresh(),
     storefrontList.refresh(),
     notificationsList.refresh(),
   ]);
@@ -93,6 +90,8 @@ export type BundleInput = {
   description?: string | null;
   price_cents?: number;
   is_active?: boolean;
+  visibility?: 'public' | 'restricted';
+  listed?: boolean;
 };
 
 export async function createBundle(input: BundleInput): Promise<string> {
@@ -118,65 +117,7 @@ export async function deleteBundle(id: string): Promise<void> {
   await Promise.all([adminBundlesList.refresh(), storefrontList.refresh()]);
 }
 
-// ── Admin: bundle songs ─────────────────────────────────────────────────────
-function rowToSong(row: { id: string; title: string; content: Json }): Song {
-  return { ...(row.content as unknown as Song), id: row.id, title: row.title };
-}
-
-/** Songs in a bundle (admin view; reloadable). */
-export function useAdminBundleSongs(bundleId: string | undefined): {
-  songs: Song[] | undefined;
-  reload: () => Promise<void>;
-} {
-  const [songs, setSongs] = useState<Song[] | undefined>(undefined);
-  const reload = useCallback(async () => {
-    if (!bundleId) {
-      setSongs([]);
-      return;
-    }
-    const { data, error } = await supabase
-      .from('songs')
-      .select('id, title, content')
-      .eq('bundle_id', bundleId);
-    if (error) {
-      console.error('[admin] bundle songs load failed', error.message);
-      setSongs([]);
-      return;
-    }
-    setSongs((data ?? []).map(rowToSong));
-  }, [bundleId]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  return { songs, reload };
-}
-
-/** Copy a personal song into a bundle as paid content (new id, owner_id null). */
-export async function addSongToBundle(bundleId: string, song: Song): Promise<void> {
-  const id = newId();
-  const clone: Song = {
-    ...song,
-    id,
-    order: 0,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  };
-  const { error } = await supabase.from('songs').insert({
-    id,
-    bundle_id: bundleId,
-    owner_id: null,
-    title: clone.title,
-    content: clone as unknown as Json,
-  });
-  if (error) throw error;
-  await Promise.all([entitledSongsList.refresh(), storefrontList.refresh()]);
-}
-
-export async function removeBundleSong(songId: string): Promise<void> {
-  const { error } = await supabase.from('songs').delete().eq('id', songId);
-  if (error) throw error;
-  await Promise.all([entitledSongsList.refresh(), storefrontList.refresh()]);
-}
+// Songs in a group are links now — see groups.ts (linkSongToGroup etc.).
 
 // ── Admin: access codes ─────────────────────────────────────────────────────
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I

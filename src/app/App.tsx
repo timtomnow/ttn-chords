@@ -11,6 +11,7 @@ import { Settings } from '@/pages/Settings';
 import { GuidePage, HelpAll, HelpIndex, HelpSectionPage } from '@/pages/Help';
 import { Auth } from '@/pages/Auth';
 import { Admin } from '@/pages/Admin';
+import { GroupLink } from '@/pages/GroupLink';
 import { StoreLayout } from '@/pages/store/StoreLayout';
 import { Storefront } from '@/pages/store/Storefront';
 import { BundleDetail } from '@/pages/store/BundleDetail';
@@ -45,6 +46,9 @@ export function App() {
             {/* Public auth screen — no shell, no session required. Offers
                 "Continue as guest" as well as sign-in / sign-up. */}
             <Route path="/auth" element={<Auth />} />
+            {/* A group's share link / QR code: public, no session or shell. */}
+            <Route path="/g/:token" element={<GroupLink />} />
+            <Route path="/g/:token/:songId" element={<GroupLink />} />
             {/* Admin-only for now (still beta): the storefront, reports and the
                 inbox. Non-admins and guests are sent back to /songs. */}
             <Route element={<RequireAdmin />}>

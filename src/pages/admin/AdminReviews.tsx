@@ -1,4 +1,4 @@
-// Admin: songs submitted for the Library. Waiting ones first (oldest first),
+// Admin: songs submitted for sharing. Waiting ones first (oldest first),
 // then the ones sent back for changes, then a short history of decisions.
 
 import { Link } from 'react-router-dom';
@@ -21,7 +21,7 @@ export function AdminReviews() {
 
   return (
     <div>
-      <PageHeader title="Song reviews" subtitle="Songs submitted for the shared Library" />
+      <PageHeader title="Song reviews" subtitle="Songs submitted for sharing — approve them into groups" />
       {queue.length === 0 ? (
         <EmptyState icon={Inbox} title="Nothing to review" description="Submitted songs will show up here." />
       ) : (

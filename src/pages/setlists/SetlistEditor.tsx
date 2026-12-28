@@ -30,7 +30,7 @@ import {
   updateSetlist,
   useSetlist,
   useSongs,
-  useLibrarySongs,
+  useSharedSongs,
   useSongsByIds,
 } from '@/db/repo';
 import type { Setlist, SetlistEntry } from '@/types';
@@ -291,9 +291,12 @@ function AddSongsModal({
   onAdd: (ids: string[]) => void;
 }) {
   const mine = useSongs();
-  const library = useLibrarySongs();
-  // Own songs first, then shared Library songs.
-  const songs = useMemo(() => (mine || library ? [...(mine ?? []), ...(library ?? [])] : undefined), [mine, library]);
+  const shared = useSharedSongs();
+  // Own songs first, then shared (group) songs.
+  const songs = useMemo(
+    () => (mine || shared ? [...(mine ?? []), ...(shared ?? []).map((e) => e.song)] : undefined),
+    [mine, shared],
+  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
 

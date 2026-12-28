@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Library, Music, Plus, Search } from 'lucide-react';
+import { Lock, Music, Plus, Search, Users } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
-import { createSong, useLibrarySongs, useMySubmissions, useSongwriterMode, useSongs } from '@/db/repo';
+import { createSong, useGroupSections, useMySubmissions, useSongwriterMode, useSongs } from '@/db/repo';
 import { SubmissionBadge } from '@/components/songs/Review';
 import type { Song } from '@/types';
 import { parseChordPro } from '@/lib/chordpro';
 
 export function SongList() {
   const songs = useSongs();
-  const library = useLibrarySongs();
+  const sections = useGroupSections();
   const submissions = useMySubmissions();
   const navigate = useNavigate();
   const songwriter = useSongwriterMode();
@@ -31,8 +31,12 @@ export function SongList() {
           );
   }, [query]);
   const filtered = useMemo(() => match(songs), [match, songs]);
-  const filteredLibrary = useMemo(() => match(library), [match, library]);
-  const any = (songs?.length ?? 0) + (library?.length ?? 0) > 0;
+  const filteredSections = useMemo(
+    () => (sections ?? []).map((g) => ({ ...g, songs: match(g.songs) ?? [] })).filter((g) => g.songs.length),
+    [match, sections],
+  );
+  const shared = (sections ?? []).length > 0;
+  const any = (songs?.length ?? 0) > 0 || shared;
 
   async function quickAdd() {
     const id = await createSong({ title: 'Untitled song' });
@@ -94,7 +98,7 @@ export function SongList() {
         <>
           {filtered && filtered.length > 0 && (
             <>
-              {library && library.length > 0 && <h2 className="label mb-2">My songs</h2>}
+              {shared && <h2 className="label mb-2">My songs</h2>}
               <ul className="space-y-2">
                 {filtered.map((s) => (
                   <SongRow
@@ -107,18 +111,18 @@ export function SongList() {
               </ul>
             </>
           )}
-          {filteredLibrary && filteredLibrary.length > 0 && (
-            <>
+          {filteredSections.map((g) => (
+            <section key={g.id}>
               <h2 className="label mb-2 mt-6 flex items-center gap-1.5">
-                <Library size={13} /> Library
+                {g.visibility === 'public' ? <Users size={13} /> : <Lock size={13} />} {g.title}
               </h2>
               <ul className="space-y-2">
-                {filteredLibrary.map((s) => (
+                {g.songs.map((s) => (
                   <SongRow key={s.id} song={s} onOpen={() => navigate(s.id)} />
                 ))}
               </ul>
-            </>
-          )}
+            </section>
+          ))}
         </>
       )}
 

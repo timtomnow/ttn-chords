@@ -45,6 +45,7 @@ configuring the backend see [operations.md](operations.md).
 | PDF engine     | **Browser print-to-PDF** (CSS `@page`)  | Zero deps; renders our React SVG chord/rhythm charts faithfully (a PDF library would mean redrawing every chart). The print view injects a per-template `@page` size + margin rule. Caveat: no CSS margin-box page counters in browsers, so `{page}`/`{pages}` resolve to **explicit-page** numbers (see §5.3). |
 | Report drag/resize | **react-rnd** (floating blocks)     | Draggable + resizable boxes with a `scale` prop that fixes the cursor/zoom mismatch. Replaced hand-rolled pointer dragging (which selected text and lagged). Flow-block reordering still uses @dnd-kit. |
 | In-app help    | **react-markdown** + **remark-gfm** + **@tailwindcss/typography** | Renders `src/content/help/*.md`, inlined at build via `import.meta.glob`. 3 deps vs. hand-rolling a Markdown renderer — chosen for GFM correctness and consistency with other TTN apps. |
+| QR codes       | **qrcode-generator** (MIT, no deps)     | Encodes a group's share link; `components/ui/QrCode.tsx` draws the module grid as React SVG. ~20 KB vs. hand-writing a QR encoder (Reed–Solomon, masking) — not worth owning. |
 
 > **No new top-level deps** without adding a row here and noting the tradeoff.
 
@@ -117,24 +118,40 @@ identity. The compiled events stay canonical; the grid is a source you recompile
 from (like `Song.source`). `eventsToGrid` is approximate (can't recover `%` or
 repeat brackets).
 
-### Song submissions & the Library
-Anyone can submit one of their songs for the shared **Library**
-(`db/cloud/reviews.ts`, migration 0007): the submission is a **snapshot**, so
-the author keeps editing their copy. Signed-in users submit as themselves;
-guests submit anonymously and keep the submission ids in localStorage, reading
-status via an RPC. The database caps submissions **under review** (pending or
-changes requested) at 10 per submitter, all guests sharing one bucket. Admins
-work the queue at **Reviews** (`/admin/reviews`, a nav badge counts pending):
-the snapshot renders with the song page's own layout (`SongSheet preview`);
-**Approve** (RPC) publishes it as a Library song — an approved *update* of the
-same song replaces its Library copy — **Request changes** (signed-in
-submissions only) adds a comment and sends it back, **Decline** ends it.
-Library songs are `songs` rows with `is_library` and no owner: listed under
-**Library** in everyone's Songs tab (minus ones from the user's own songs —
-their copy carries the **In library** badge), usable in setlists, read-only
-except for admins; anyone can **Make my own copy**. Each of the user's songs
-shows its latest submission status. The static starter bundles and paid cloud
-bundles are unchanged.
+### Groups, submissions & share links
+**Groups** (`db/cloud/groups.ts`, migration 0008) are how shared songs reach
+people. A group *is* a bundle row; songs are **linked** into it
+(`bundle_songs`, many-to-many), so one song can sit in several groups and an
+edit shows everywhere. Shared songs are owner-less `songs` rows. A group is
+**public** (everyone, guests included — the built-in **Everyone** group starts
+public) or **restricted** (access by purchase, access code, admin grant, or
+share link — all `entitlements`); the admin can flip either way. **Listed**
+puts a group in the Store (priced groups are the old "bundles"). RLS reads a
+shared song when it is linked into a group the caller can access
+(`can_read_shared_song`). The Songs tab shows the user's own songs, then one
+section per group they can see (Everyone first), read-only with **Make my own
+copy**; admins can edit shared songs and see unlinked ones.
+
+**Share links**: a group can have one secret token (`group_links`, admin-only —
+the bundles table is world-readable, so the token can't live there). Its URL
+`/g/<token>` (and the QR code the group editor draws) opens a public page with
+just that group's songs — no session needed (`group_by_token` RPC). Signed-in
+visitors can **Add to my Songs** (`join_group_by_token` → an entitlement,
+source `link`); guests keep the token in localStorage and their song lists merge
+the RPC's songs in. A new token kills old links/QR codes.
+
+**Submissions** (`db/cloud/reviews.ts`, migration 0007): anyone can submit one
+of their songs; the submission is a **snapshot**, so the author keeps editing
+their copy. Signed-in users submit as themselves; guests anonymously, keeping
+the submission ids in localStorage and reading status via an RPC. The database
+caps submissions **under review** (pending or changes requested) at 10 per
+submitter, all guests sharing one bucket. Admins work the queue at **Reviews**
+(`/admin/reviews`, nav badge = pending): the snapshot renders with the song
+page's own layout (`SongSheet preview`); **Approve** publishes it into the
+chosen groups (Everyone by default) — an approved *update* of the same song
+replaces its shared copy — **Request changes** (signed-in submissions only)
+comments and sends it back, **Decline** ends it. The submitter's own copy then
+carries the **Shared** badge and the shared copy is hidden from their list.
 
 ### Bundled vs. user data
 - Common chord charts and default instruments ship as **static data** in

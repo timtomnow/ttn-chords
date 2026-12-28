@@ -19,7 +19,22 @@ export {
   updateSetlist,
   deleteSetlist,
 } from './setlists';
-export { useIsOwnedSong, useLibrarySongs, useIsLibrarySong, copySongToMine } from './songs';
+export { useIsOwnedSong, useSharedSongs, useAllSharedSongs, useIsSharedSong, copySongToMine, type CatalogEntry } from './songs';
+export {
+  useGroups,
+  useGroupSections,
+  useSongGroups,
+  useGroupByToken,
+  keepLinkedGroup,
+  groupLinkUrl,
+  linkSongToGroup,
+  unlinkSongFromGroup,
+  copySongIntoGroup,
+  useGroupToken,
+  type Group,
+  type GroupSection,
+  type LinkedGroup,
+} from './groups';
 export {
   useMySubmissions,
   useMySubmission,
@@ -60,9 +75,6 @@ export {
   createBundle,
   updateBundle,
   deleteBundle,
-  useAdminBundleSongs,
-  addSongToBundle,
-  removeBundleSong,
   useAccessCodes,
   createAccessCodes,
   grantBundleByEmail,

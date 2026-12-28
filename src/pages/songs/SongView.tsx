@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Copy, Library, ListMusic, Minus, MoveHorizontal, Pencil, Play, Plus } from 'lucide-react';
+import { ArrowLeft, Copy, ListMusic, Minus, MoveHorizontal, Pencil, Play, Plus, Users } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { ReviewPanel } from '@/components/songs/Review';
 import {
   copySongToMine,
-  useIsLibrarySong,
+  useIsSharedSong,
+  useSongGroups,
   useSongwriterMode,
   useIsOwnedSong,
   useRhythmPatternsByIds,
@@ -54,10 +55,11 @@ function View({ song, preview = false }: { song: Song; preview?: boolean }) {
   const songwriter = useSongwriterMode();
   const { isAdmin } = useAuth();
   // Bundle (paid) songs aren't the user's to edit — only personal songs are.
-  // Library songs are shared; only admins edit them (everyone else copies).
+  // Shared (group) songs: only admins edit them; everyone else can copy.
   const owned = useIsOwnedSong(song.id);
-  const library = useIsLibrarySong(song.id);
-  const canEdit = !preview && songwriter && (owned || (isAdmin && library));
+  const shared = useIsSharedSong(song.id) && !owned;
+  const groups = useSongGroups(song.id);
+  const canEdit = !preview && songwriter && (owned || (isAdmin && shared));
   const [copying, setCopying] = useState(false);
   const [transpose, setTranspose] = useState(0);
   const difficulties = sortedDifficulties(song);
@@ -142,11 +144,12 @@ function View({ song, preview = false }: { song: Song; preview?: boolean }) {
       </header>
 
       {!preview && owned && <ReviewPanel song={song} />}
-      {!preview && library && (
+      {!preview && shared && (
         <section className="card mb-5 flex flex-wrap items-center gap-2 p-3 text-sm">
-          <Library size={16} className="text-accent" />
+          <Users size={16} className="text-accent" />
           <span className="text-ink-600 dark:text-ink-300">
-            Library song — shared with everyone.{isAdmin ? ' As an admin you can edit it.' : ''}
+            Shared song{groups.length ? ` · ${groups.map((g) => g.title).join(', ')}` : ''}.
+            {isAdmin ? ' As an admin you can edit it.' : ''}
           </span>
           <button
             className="btn-secondary ml-auto px-3 py-1 text-sm"

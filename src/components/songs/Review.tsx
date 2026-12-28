@@ -16,13 +16,13 @@ import {
 import type { Song } from '@/types';
 
 const STATUS: Record<SubmissionStatus | 'none', { label: string; cls: string }> = {
-  none: { label: 'Not in library', cls: 'bg-ink-100 text-ink-500 dark:bg-ink-800 dark:text-ink-400' },
+  none: { label: 'Not shared', cls: 'bg-ink-100 text-ink-500 dark:bg-ink-800 dark:text-ink-400' },
   pending: { label: 'Under review', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
   changes_requested: {
     label: 'Changes requested',
     cls: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
   },
-  approved: { label: 'In library', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' },
+  approved: { label: 'Shared', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' },
   denied: { label: 'Not accepted', cls: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' },
 };
 
@@ -110,7 +110,7 @@ export function ReviewPanel({ song }: { song: Song }) {
     const resubmit = inReview;
     const ask = resubmit
       ? 'Send the current version of this song for review (replacing the one waiting)?'
-      : `Submit this song for review? An admin will check it and, if it's accepted, add it to the shared Library for everyone.${
+      : `Submit this song for review? An admin will check it and, if it's accepted, share it so other people can play it.${
           isGuest ? ' As a guest you won’t get comments — it will just be accepted or not.' : ''
         }`;
     if (!confirm(ask)) return;
@@ -128,13 +128,13 @@ export function ReviewPanel({ song }: { song: Song }) {
   }
 
   const text: Record<SubmissionStatus | 'none', string> = {
-    none: 'Only you can see this song. Submit it for review to add it to the shared Library.',
+    none: 'Only you can see this song. Submit it for review to share it with others.',
     pending: isGuest
       ? 'Submitted as a guest — waiting for an admin to accept or decline it.'
       : 'Waiting for an admin to review it. Edited it since? Send the new version.',
     changes_requested: 'The reviewer asked for some changes — see their comments, edit the song, then resubmit.',
-    approved: 'This song is in the shared Library. Improved it since? Submit the update for review.',
-    denied: 'This song wasn’t accepted into the Library. You can edit it and submit it again.',
+    approved: 'This song has been shared. Improved it since? Submit the update for review.',
+    denied: 'This song wasn’t accepted for sharing. You can edit it and submit it again.',
   };
   const action: Record<SubmissionStatus | 'none', string | null> = {
     none: 'Submit for review',
@@ -148,7 +148,7 @@ export function ReviewPanel({ song }: { song: Song }) {
   return (
     <section className="card mb-5 space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="label">Library</span>
+        <span className="label">Sharing</span>
         <SubmissionBadge status={status} />
         {label && (
           <button className="btn-secondary ml-auto px-3 py-1 text-sm" onClick={submit} disabled={busy}>

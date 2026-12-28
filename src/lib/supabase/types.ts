@@ -192,6 +192,12 @@ export type Database = {
           square_link_url: string | null;
           is_active: boolean;
           created_at: string;
+          /** A bundle is a group: 'public' = everyone incl. guests; 'restricted' = needs access. */
+          visibility: 'public' | 'restricted';
+          /** Shown in the Store. */
+          listed: boolean;
+          /** The built-in "Everyone" group (approvals go here by default). */
+          is_default: boolean;
         };
         Insert: {
           id?: string;
@@ -201,6 +207,8 @@ export type Database = {
           square_link_url?: string | null;
           is_active?: boolean;
           created_at?: string;
+          visibility?: 'public' | 'restricted';
+          listed?: boolean;
         };
         Update: {
           title?: string;
@@ -208,7 +216,23 @@ export type Database = {
           price_cents?: number;
           square_link_url?: string | null;
           is_active?: boolean;
+          visibility?: 'public' | 'restricted';
+          listed?: boolean;
         };
+        Relationships: [];
+      };
+      // Song ↔ group links (many-to-many).
+      bundle_songs: {
+        Row: { bundle_id: string; song_id: string; added_at: string };
+        Insert: { bundle_id: string; song_id: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      // One secret share token per group (admin-only).
+      group_links: {
+        Row: { bundle_id: string; token: string; created_at: string };
+        Insert: { bundle_id: string; token: string };
+        Update: { token?: string };
         Relationships: [];
       };
       entitlements: {
@@ -216,18 +240,18 @@ export type Database = {
           id: string;
           user_id: string;
           bundle_id: string;
-          source: 'purchase' | 'code' | 'admin_grant';
+          source: 'purchase' | 'code' | 'admin_grant' | 'link';
           granted_at: string;
         };
         Insert: {
           id?: string;
           user_id: string;
           bundle_id: string;
-          source: 'purchase' | 'code' | 'admin_grant';
+          source: 'purchase' | 'code' | 'admin_grant' | 'link';
           granted_at?: string;
         };
         Update: {
-          source?: 'purchase' | 'code' | 'admin_grant';
+          source?: 'purchase' | 'code' | 'admin_grant' | 'link';
         };
         Relationships: [];
       };
@@ -328,7 +352,22 @@ export type Database = {
         Returns: { id: string; title: string }[];
       };
       approve_submission: {
-        Args: { p_id: string };
+        Args: { p_id: string; p_bundle_ids?: string[] };
+        Returns: string;
+      };
+      group_by_token: {
+        Args: { p_token: string };
+        Returns: {
+          group_id: string;
+          group_title: string;
+          group_description: string | null;
+          song_id: string | null;
+          song_title: string | null;
+          content: Json | null;
+        }[];
+      };
+      join_group_by_token: {
+        Args: { p_token: string };
         Returns: string;
       };
       submission_statuses: {

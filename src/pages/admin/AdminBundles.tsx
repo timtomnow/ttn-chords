@@ -1,4 +1,5 @@
-// Admin: list all bundles (active + inactive) and create new ones.
+// Admin: list all groups (bundles — active + inactive) and create new ones.
+// A group controls who can see its songs; it can also be sold in the Store.
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -22,7 +23,8 @@ export function AdminBundles() {
     setBusy(true);
     try {
       const cents = Math.max(0, Math.round(parseFloat(priceDollars || '0') * 100)) || 0;
-      const id = await createBundle({ title: title.trim(), price_cents: cents });
+      // A priced group is a Store bundle; a free one (a class, say) stays out of the Store.
+      const id = await createBundle({ title: title.trim(), price_cents: cents, listed: cents > 0 });
       setOpen(false);
       setTitle('');
       setPriceDollars('');
@@ -35,11 +37,11 @@ export function AdminBundles() {
   return (
     <div>
       <PageHeader
-        title="Admin · Bundles"
-        subtitle="Create and manage paid song bundles"
+        title="Admin · Groups"
+        subtitle="Groups of shared songs: who can see them, share links, and Store bundles"
         actions={
           <button className="btn-primary" onClick={() => setOpen(true)}>
-            <Plus size={16} /> New bundle
+            <Plus size={16} /> New group
           </button>
         }
       />
@@ -49,11 +51,11 @@ export function AdminBundles() {
       ) : bundles.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="No bundles yet"
-          description="Create a bundle, add songs to it, then generate codes or grant access."
+          title="No groups yet"
+          description="Create a group, add songs to it, then share its link, generate codes, or grant access."
           action={
             <button className="btn-primary" onClick={() => setOpen(true)}>
-              <Plus size={16} /> New bundle
+              <Plus size={16} /> New group
             </button>
           }
         />
@@ -75,7 +77,13 @@ export function AdminBundles() {
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">
-                  {formatPrice(b.price_cents)}
+                  {[
+                    b.is_default ? 'Default for approvals' : null,
+                    b.visibility === 'public' ? 'Everyone, guests included' : 'Only people with access',
+                    b.listed ? `In the Store · ${formatPrice(b.price_cents)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-ink-400" />
@@ -87,7 +95,7 @@ export function AdminBundles() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="New bundle"
+        title="New group"
         footer={
           <>
             <button className="btn-ghost" onClick={() => setOpen(false)}>
@@ -107,11 +115,11 @@ export function AdminBundles() {
               className="input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Beginner Worship Pack"
+              placeholder="e.g. Grade 5 class"
             />
           </div>
           <div className="space-y-1">
-            <label className="label" htmlFor="nb-price">Price (CAD)</label>
+            <label className="label" htmlFor="nb-price">Price (CAD) — leave empty for a free group</label>
             <input
               id="nb-price"
               className="input"

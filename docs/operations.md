@@ -24,8 +24,9 @@ accounts and don't "reset" state by deleting rows.
 
 ## Database migrations
 - SQL lives in `supabase/migrations/` (`0001` … `0006` applied; **`0007_song_reviews.sql`
-  — song submissions + Library — must be run** before that feature works; until
-  then the Library list is just empty). Add the next number for any change.
+  then `0008_groups.sql` — submissions, groups, share links — must be run, in
+  that order**, before those features work; until then no shared songs show).
+  Don't re-run 0007 after 0008. Add the next number for any change.
 - Migrations must be **additive and idempotent** (`if not exists`,
   `create or replace`, guarded `alter`s) and are run by hand in the `ttn-chords`
   SQL editor. Flag anything that drops or rewrites data before running it.
@@ -71,12 +72,19 @@ In `supabase/functions/`: `redeem-code`, `create-checkout`, `square-webhook`.
   plus `SQUARE_ENVIRONMENT`. **Check which mode is active before a test
   purchase** — in live mode it charges real money.
 
-## Testing checklist (song reviews, after 0007)
+## Testing checklist (reviews + groups, after 0007 + 0008)
 - Signed-in test user: submit a song → it shows **Under review**; the admin's
   **Reviews** badge counts it. Admin requests changes with a comment → the user
   sees **Changes requested** + the comment, replies, edits, **Resubmit**s.
-  Admin approves → it appears under **Library** in everyone's Songs (and not
-  twice for the submitter, whose own copy says **In library**).
+  Admin approves into **Everyone** → it appears under Everyone in everyone's
+  Songs (guests too), and not twice for the submitter (their copy: **Shared**).
+- Approve another into a restricted group → only admins and people with access
+  see it. Grant access by email, or open the group's share link signed in and
+  tap **Add to my Songs** → it appears for that user.
+- Share link as a guest (or logged out → Continue as guest) → the group's songs
+  appear in Songs on that device. **New link** → the old link says it no
+  longer works.
+- Set Everyone to restricted → guests no longer see its songs.
 - Guest: submit → **Under review** (tracked in this browser); no comments box.
 - An 11th submission under review for one user (or across all guests) is
   refused with "Too many songs under review".

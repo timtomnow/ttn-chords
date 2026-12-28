@@ -339,14 +339,13 @@ with check (
 
 ---
 
-## Song submissions & the shared Library (migration 0007)
+## Song submissions (migration 0007)
 
 Users **and guests** submit a snapshot of one of their songs; an admin approves
-it into the **Library** (songs everyone can read) or declines it.
+it into groups (0008) or declines it.
 
 ```sql
--- songs gains Library columns; the owner-or-bundle check is widened.
-alter table public.songs add column is_library boolean not null default false;
+alter table public.songs add column is_library boolean not null default false; -- owner-less shared song
 alter table public.songs add column origin_song_id uuid;  -- submitter's song it came from
 -- check (owner_id is not null or bundle_id is not null or is_library)
 
@@ -360,33 +359,72 @@ create table public.song_submissions (
   library_song_id uuid references songs(id), reviewed_by uuid, reviewed_at timestamptz,
   created_at timestamptz, updated_at timestamptz
 );
-
 create table public.submission_comments (
   id uuid primary key, submission_id uuid references song_submissions(id) on delete cascade,
   author_id uuid not null references profiles(id), body text (1–4000), created_at timestamptz
 );
 ```
 
-Policies and rules:
-- `songs_library_select` — **anyone** (anon included) reads `is_library` songs.
-  Writes stay admin-only (`songs_admin_write`).
 - `song_submissions`: read your own (admins all); insert as yourself, or as a
-  guest (`auth.uid() is null` ⇒ `submitter_id is null`), always `pending` and
-  unreviewed; the submitter may **resubmit** (update their own while `pending` /
-  `changes_requested`, back to `pending`); admins do everything else.
+  guest (`auth.uid() is null` ⇒ `submitter_id is null`), always `pending`; the
+  submitter may **resubmit** (update own while `pending`/`changes_requested`,
+  back to `pending`); admins do the rest.
 - **Limit:** trigger `enforce_submission_limit` (SECURITY DEFINER) refuses a row
-  entering review when that submitter already has 10 `pending` /
-  `changes_requested` — all guests share the `NULL` bucket. Error text:
-  `too_many_under_review`.
-- `submission_comments`: readable by that submission's submitter and admins;
-  insertable as yourself on a **signed-in** submission you made (or any, as
-  admin). Guest submissions never take comments.
-- RPC `approve_submission(id)` (admin, SECURITY DEFINER, one transaction):
-  inserts a Library song (new id, `origin_song_id` = the submitter's song) — or
-  updates the one an earlier approval of the same song by the same submitter
-  created — and marks the submission approved.
-- RPC `submission_statuses(ids[])` (anon + authenticated): id/song/status for
-  the ids given — how guests, who can't read rows, see their status.
+  entering review when its submitter already has 10 `pending` /
+  `changes_requested` — all guests share the `NULL` bucket
+  (`too_many_under_review`). It also stamps `updated_at` on every write.
+- `submission_comments`: the submission's submitter and admins read; insert as
+  yourself on a **signed-in** submission you made (or any, as admin).
+- `submission_statuses(ids[])` (anon + authenticated): status for the ids given —
+  how guests, who can't read rows, follow theirs.
+
+## Groups & share links (migration 0008)
+
+A **group is a bundle**; songs are linked into groups, not copied.
+
+```sql
+alter table public.bundles add column visibility text not null default 'restricted'
+  check (visibility in ('public','restricted'));  -- public = everyone incl. anon
+alter table public.bundles add column listed boolean not null default true;   -- in the Store
+alter table public.bundles add column is_default boolean not null default false; -- "Everyone"
+-- seeded: one 'Everyone' group (public, unlisted, is_default)
+
+create table public.bundle_songs (            -- song ↔ group, many-to-many
+  bundle_id uuid references bundles(id) on delete cascade,
+  song_id   uuid references songs(id) on delete cascade,
+  primary key (bundle_id, song_id)
+);
+create table public.group_links (             -- one secret share token per group
+  bundle_id uuid primary key references bundles(id) on delete cascade,
+  token text not null unique                  -- admin-only (bundles is world-readable)
+);
+-- entitlements.source gains 'link'
+```
+
+Backfills: every legacy `songs.bundle_id` song gets a link to its bundle; every
+0007 shared song gets a link to Everyone. (`songs.bundle_id` stays for old rows;
+new code only uses links.) Owner-less bundle songs are flagged `is_library`, and
+the `songs.bundle_id` FK becomes `on delete set null`, so deleting a group only
+unlinks its songs — it never deletes them.
+
+- `can_access_group(bundle)` — public, or the caller has an entitlement.
+- `can_read_shared_song(song)` — linked into a group the caller can access.
+- Policy `songs_group_select`: owner-less songs readable when
+  `can_read_shared_song(id)` (anon included). Replaces 0007's
+  `songs_library_select`. `songs_select` (owner/admin/legacy bundle) unchanged.
+- `bundle_songs`: read if admin or `can_access_group`; written by admins.
+- `group_links`: admins only.
+- `group_by_token(token)` (anon + authenticated): the group and its songs for a
+  valid token. `join_group_by_token(token)` (authenticated): entitlement with
+  `source = 'link'`.
+- `approve_submission(id, bundle_ids[])` (admin): creates or updates the shared
+  song and links it into the groups (default: Everyone). Replaces 0007's
+  one-argument version.
+- `storefront_bundles()` / `bundle_song_titles()` now count/list via links and
+  skip unlisted groups.
+
+> Don't re-run 0007 after 0008: it would bring back the 0007 policy and
+> function that 0008 replaces.
 
 ## Storefront read helpers (SECURITY DEFINER RPCs)
 

@@ -1,13 +1,14 @@
 // Admin: review one submitted song. The snapshot is shown exactly as the song
-// page would show it; the admin approves it (→ the shared Library), sends it
-// back with comments (signed-in submitters only), or declines it.
+// page would show it; the admin approves it into one or more groups (the
+// built-in "Everyone" group by default), sends it back with comments
+// (signed-in submitters only), or declines it.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, MessageSquare, X } from 'lucide-react';
 import { SongSheet } from '@/pages/songs/SongView';
 import { CommentThread, SubmissionBadge } from '@/components/songs/Review';
-import { approveSubmission, denySubmission, requestChanges, useSubmission } from '@/db/repo';
+import { approveSubmission, denySubmission, requestChanges, useGroups, useSubmission } from '@/db/repo';
 
 export function AdminReview() {
   const { id } = useParams<{ id: string }>();
@@ -16,6 +17,12 @@ export function AdminReview() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const groups = useGroups();
+  const [targets, setTargets] = useState<string[] | null>(null);
+  // Start with the default ("Everyone") group ticked.
+  useEffect(() => {
+    if (targets === null && groups) setTargets(groups.filter((g) => g.isDefault).map((g) => g.id));
+  }, [groups, targets]);
 
   if (data === undefined) return <p className="text-sm text-ink-500">Loading…</p>;
   if (data === null) {
@@ -61,15 +68,45 @@ export function AdminReview() {
           </span>
         </div>
 
+        {open && groups && (
+          <fieldset className="space-y-1">
+            <legend className="label mb-1">Publish to</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {[...groups]
+                .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.title.localeCompare(b.title))
+                .map((g) => (
+                  <label key={g.id} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="accent-accent"
+                      checked={targets?.includes(g.id) ?? false}
+                      onChange={() =>
+                        setTargets((t) => (t?.includes(g.id) ? t.filter((x) => x !== g.id) : [...(t ?? []), g.id]))
+                      }
+                    />
+                    {g.title}
+                    <span className="text-xs text-ink-400">
+                      {g.visibility === 'public' ? '(everyone)' : '(restricted)'}
+                    </span>
+                  </label>
+                ))}
+            </div>
+          </fieldset>
+        )}
         {open && (
           <div className="flex flex-wrap gap-2">
             <button
               className="btn-primary"
-              disabled={busy}
+              disabled={busy || !targets?.length}
               onClick={() =>
                 run(
-                  () => approveSubmission(item.id),
-                  'Approve this song? It will be added to the shared Library for everyone.',
+                  () => approveSubmission(item.id, targets ?? []),
+                  `Approve this song into ${
+                    groups
+                      ?.filter((g) => targets?.includes(g.id))
+                      .map((g) => g.title)
+                      .join(', ') || 'the default group'
+                  }?`,
                 )
               }
             >
@@ -78,7 +115,7 @@ export function AdminReview() {
             <button
               className="btn-ghost text-red-600"
               disabled={busy}
-              onClick={() => run(() => denySubmission(item.id), 'Decline this song? It won’t be added to the Library.')}
+              onClick={() => run(() => denySubmission(item.id), 'Decline this song? It won’t be shared.')}
             >
               <X size={16} /> Decline
             </button>
@@ -86,7 +123,8 @@ export function AdminReview() {
         )}
         {item.status === 'approved' && (
           <p className="text-sm text-ink-500">
-            Approved — it’s in the Library. To change it, open it from Songs (admins can edit Library songs).
+            Approved. To change it or its groups, open it from Songs (admins can edit shared songs) or
+            from the group in Admin.
           </p>
         )}
 

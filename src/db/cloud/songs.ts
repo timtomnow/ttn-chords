@@ -12,7 +12,7 @@ import { makeDifficulty } from '@/lib/song';
 import type { Section, Song } from '@/types';
 import type { Database, Json } from '@/lib/supabase/types';
 import { CloudList, useCloudList } from './reactive';
-import { getUserId, getOwner, requireOwner } from './auth';
+import { getOwner, requireOwner } from './auth';
 
 const now = () => Date.now();
 type SongRow = Pick<Database['public']['Tables']['songs']['Row'], 'id' | 'title' | 'content'>;
@@ -42,75 +42,109 @@ async function fetchSongs(): Promise<Song[]> {
   return songs;
 }
 
-// Bundle songs the user can read — RLS returns only entitled bundles (admins
-// see all bundle content). Resolved alongside personal songs so a bundle song
-// referenced by a setlist/report/performance still loads, but kept OUT of the
-// personal library list (useSongs), which is for the user's own editable songs.
-async function fetchEntitledBundleSongs(): Promise<Song[]> {
-  const uid = await getUserId();
-  if (!uid) return [];
-  const { data, error } = await supabase
-    .from('songs')
-    .select('id, title, content')
-    .not('bundle_id', 'is', null);
-  if (error) throw error;
-  return (data ?? []).map(rowToSong);
+// Shared songs: owner-less rows linked into groups (db/cloud/groups.ts). RLS
+// returns the ones in a public group (everyone, guests included) or a group
+// the user has access to; admins read all. Plus, for anyone holding share
+// links (guests, mostly), the songs those links open. `originSongId` is the
+// submitter's song a shared song was approved from, so the submitter sees one
+// song, not two. Kept out of the personal list (useSongs), which is the
+// user's own editable songs.
+export type CatalogEntry = { song: Song; originSongId: string | null };
+
+/** Share-link tokens this browser holds (how guests keep restricted groups). */
+const LINKS_KEY = 'ttn-chords:group-links';
+export function linkedTokens(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(LINKS_KEY) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+export function rememberToken(token: string): void {
+  try {
+    const all = linkedTokens();
+    if (!all.includes(token)) localStorage.setItem(LINKS_KEY, JSON.stringify([...all, token]));
+  } catch {
+    /* storage unavailable */
+  }
 }
 
-// Library songs: approved submissions, shared with everyone (guests included —
-// readable by the anon role). Read-only except for admins. `originSongId` is
-// the submitter's song they came from, so the submitter sees one song, not two.
-export type LibraryEntry = { song: Song; originSongId: string | null };
+export type LinkedGroupRow = {
+  group_id: string;
+  group_title: string;
+  group_description: string | null;
+  song_id: string | null;
+  song_title: string | null;
+  content: Json | null;
+};
 
-async function fetchLibrarySongs(): Promise<LibraryEntry[]> {
-  const { data, error } = await supabase
-    .from('songs')
-    .select('id, title, content, origin_song_id')
-    .eq('is_library', true);
+/** Rows for every share link held here (unknown / revoked tokens give nothing). */
+export async function fetchLinkedRows(): Promise<LinkedGroupRow[]> {
+  const results = await Promise.all(
+    linkedTokens().map((t) =>
+      supabase.rpc('group_by_token', { p_token: t }).then((r) => (r.data ?? []) as LinkedGroupRow[]),
+    ),
+  );
+  return results.flat();
+}
+
+async function fetchCatalog(): Promise<CatalogEntry[]> {
+  const [{ data, error }, linked] = await Promise.all([
+    supabase.from('songs').select('id, title, content, origin_song_id').is('owner_id', null),
+    fetchLinkedRows(),
+  ]);
   if (error) throw error;
-  return (data ?? [])
-    .map((r) => ({ song: rowToSong(r), originSongId: r.origin_song_id }))
-    .sort((a, b) => a.song.title.localeCompare(b.song.title));
+  const out = new Map<string, CatalogEntry>();
+  for (const r of data ?? []) out.set(r.id, { song: rowToSong(r), originSongId: r.origin_song_id });
+  for (const r of linked) {
+    if (r.song_id && r.song_title && r.content && !out.has(r.song_id)) {
+      out.set(r.song_id, {
+        song: rowToSong({ id: r.song_id, title: r.song_title, content: r.content }),
+        originSongId: null,
+      });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.song.title.localeCompare(b.song.title));
 }
 
 export const songsList = new CloudList<Song>(fetchSongs);
-export const entitledSongsList = new CloudList<Song>(fetchEntitledBundleSongs);
-export const libraryList = new CloudList<LibraryEntry>(fetchLibrarySongs);
+export const catalogList = new CloudList<CatalogEntry>(fetchCatalog);
 
 export function useSongs(): Song[] | undefined {
   return useCloudList(songsList);
 }
 
-/**
- * Library songs for the Songs tab: every approved song, minus the ones that
- * came from the user's own songs (they already see their copy, flagged "In
- * library").
- */
-export function useLibrarySongs(): Song[] | undefined {
+/** Shared songs the user can see, minus the ones approved from their own songs. */
+export function useSharedSongs(): CatalogEntry[] | undefined {
   const personal = useCloudList(songsList);
-  const library = useCloudList(libraryList);
+  const catalog = useCloudList(catalogList);
   return useMemo(() => {
-    if (library === undefined) return undefined;
+    if (catalog === undefined) return undefined;
     const mine = new Set((personal ?? []).map((s) => s.id));
-    return library.filter((e) => !e.originSongId || !mine.has(e.originSongId)).map((e) => e.song);
-  }, [personal, library]);
+    return catalog.filter((e) => !e.originSongId || !mine.has(e.originSongId));
+  }, [personal, catalog]);
 }
 
-/** True when the song is a shared Library song. */
-export function useIsLibrarySong(id: string | undefined): boolean {
-  const library = useCloudList(libraryList);
-  return useMemo(() => Boolean(id && library?.some((e) => e.song.id === id)), [library, id]);
+/** Every shared song the user can read, unfiltered (admin group editing). */
+export function useAllSharedSongs(): CatalogEntry[] | undefined {
+  return useCloudList(catalogList);
 }
 
-/** Personal + entitled bundle + Library songs, for id resolution. */
+/** True when the song is a shared (group) song rather than one of the user's own. */
+export function useIsSharedSong(id: string | undefined): boolean {
+  const catalog = useCloudList(catalogList);
+  return useMemo(() => Boolean(id && catalog?.some((e) => e.song.id === id)), [catalog, id]);
+}
+
+/** Personal + shared songs, for id resolution (setlists, performance). */
 function useResolvableSongs(): Song[] | undefined {
   const personal = useCloudList(songsList);
-  const bundle = useCloudList(entitledSongsList);
-  const library = useCloudList(libraryList);
+  const shared = useCloudList(catalogList);
   return useMemo(() => {
-    if (personal === undefined && bundle === undefined) return undefined;
-    return [...(personal ?? []), ...(bundle ?? []), ...(library ?? []).map((e) => e.song)];
-  }, [personal, bundle, library]);
+    if (personal === undefined && shared === undefined) return undefined;
+    return [...(personal ?? []), ...(shared ?? []).map((e) => e.song)];
+  }, [personal, shared]);
 }
 
 export function useSong(id: string | undefined): Song | null | undefined {
@@ -220,7 +254,7 @@ async function patchSong(id: string, mutate: (s: Song) => Song): Promise<void> {
     .eq('id', id);
   if (error) throw error;
   // An admin editing a Library song: that list needs the change too.
-  if (libraryList.getSnapshot()?.some((e) => e.song.id === id)) await libraryList.refresh();
+  if (catalogList.getSnapshot()?.some((e) => e.song.id === id)) await catalogList.refresh();
   await songsList.refresh();
 }
 
@@ -261,7 +295,7 @@ export async function deleteSong(id: string): Promise<void> {
   }
   const { error } = await supabase.from('songs').delete().eq('id', id);
   if (error) throw error;
-  if (libraryList.getSnapshot()?.some((e) => e.song.id === id)) await libraryList.refresh();
+  if (catalogList.getSnapshot()?.some((e) => e.song.id === id)) await catalogList.refresh();
   await songsList.refresh();
 }
 

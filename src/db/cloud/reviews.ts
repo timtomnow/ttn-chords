@@ -1,4 +1,4 @@
-// Song submissions for the shared Library, and the admin review queue.
+// Song submissions for sharing, and the admin review queue.
 // Schema + rules: supabase/migrations/0007_song_reviews.sql.
 //
 //  * A submission is a SNAPSHOT of one of the user's songs (the user keeps
@@ -8,7 +8,8 @@
 //  * At most 10 under review per submitter (all guests share one bucket) — the
 //    database enforces it; we turn its error into a friendly message.
 //  * Comments only on signed-in submissions (a thread between admin and
-//    submitter). Approval publishes a Library song (approve_submission RPC).
+//    submitter). Approval publishes a shared song into chosen groups (approve_submission RPC;
+//    see groups.ts).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase/client';
@@ -17,7 +18,8 @@ import type { Json, SubmissionStatus } from '@/lib/supabase/types';
 import type { Song } from '@/types';
 import { CloudList, useCloudList } from './reactive';
 import { getOwner, requireUserId } from './auth';
-import { libraryList } from './songs';
+import { catalogList } from './songs';
+import { groupsList } from './groups';
 
 export type { SubmissionStatus };
 
@@ -289,11 +291,17 @@ export function useSubmission(id: string | undefined): { item: ReviewItem; song:
 }
 
 async function afterDecision(): Promise<void> {
-  await Promise.all([reviewQueueList.refresh(), mySubmissionsList.refresh(), libraryList.refresh()]);
+  await Promise.all([
+    reviewQueueList.refresh(),
+    mySubmissionsList.refresh(),
+    catalogList.refresh(),
+    groupsList.refresh(),
+  ]);
 }
 
-export async function approveSubmission(id: string): Promise<string> {
-  const { data, error } = await supabase.rpc('approve_submission', { p_id: id });
+/** Approve into these groups (empty = the default "Everyone" group). */
+export async function approveSubmission(id: string, groupIds: string[] = []): Promise<string> {
+  const { data, error } = await supabase.rpc('approve_submission', { p_id: id, p_bundle_ids: groupIds });
   if (error) throw friendly(error);
   await afterDecision();
   return data;
