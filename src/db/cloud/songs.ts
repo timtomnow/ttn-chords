@@ -57,21 +57,60 @@ async function fetchEntitledBundleSongs(): Promise<Song[]> {
   return (data ?? []).map(rowToSong);
 }
 
+// Library songs: approved submissions, shared with everyone (guests included —
+// readable by the anon role). Read-only except for admins. `originSongId` is
+// the submitter's song they came from, so the submitter sees one song, not two.
+export type LibraryEntry = { song: Song; originSongId: string | null };
+
+async function fetchLibrarySongs(): Promise<LibraryEntry[]> {
+  const { data, error } = await supabase
+    .from('songs')
+    .select('id, title, content, origin_song_id')
+    .eq('is_library', true);
+  if (error) throw error;
+  return (data ?? [])
+    .map((r) => ({ song: rowToSong(r), originSongId: r.origin_song_id }))
+    .sort((a, b) => a.song.title.localeCompare(b.song.title));
+}
+
 export const songsList = new CloudList<Song>(fetchSongs);
 export const entitledSongsList = new CloudList<Song>(fetchEntitledBundleSongs);
+export const libraryList = new CloudList<LibraryEntry>(fetchLibrarySongs);
 
 export function useSongs(): Song[] | undefined {
   return useCloudList(songsList);
 }
 
-/** Personal + entitled bundle songs, for id resolution (not the library list). */
+/**
+ * Library songs for the Songs tab: every approved song, minus the ones that
+ * came from the user's own songs (they already see their copy, flagged "In
+ * library").
+ */
+export function useLibrarySongs(): Song[] | undefined {
+  const personal = useCloudList(songsList);
+  const library = useCloudList(libraryList);
+  return useMemo(() => {
+    if (library === undefined) return undefined;
+    const mine = new Set((personal ?? []).map((s) => s.id));
+    return library.filter((e) => !e.originSongId || !mine.has(e.originSongId)).map((e) => e.song);
+  }, [personal, library]);
+}
+
+/** True when the song is a shared Library song. */
+export function useIsLibrarySong(id: string | undefined): boolean {
+  const library = useCloudList(libraryList);
+  return useMemo(() => Boolean(id && library?.some((e) => e.song.id === id)), [library, id]);
+}
+
+/** Personal + entitled bundle + Library songs, for id resolution. */
 function useResolvableSongs(): Song[] | undefined {
   const personal = useCloudList(songsList);
   const bundle = useCloudList(entitledSongsList);
+  const library = useCloudList(libraryList);
   return useMemo(() => {
     if (personal === undefined && bundle === undefined) return undefined;
-    return [...(personal ?? []), ...(bundle ?? [])];
-  }, [personal, bundle]);
+    return [...(personal ?? []), ...(bundle ?? []), ...(library ?? []).map((e) => e.song)];
+  }, [personal, bundle, library]);
 }
 
 export function useSong(id: string | undefined): Song | null | undefined {
@@ -180,6 +219,8 @@ async function patchSong(id: string, mutate: (s: Song) => Song): Promise<void> {
     .update({ title: next.title, content: next as unknown as Json })
     .eq('id', id);
   if (error) throw error;
+  // An admin editing a Library song: that list needs the change too.
+  if (libraryList.getSnapshot()?.some((e) => e.song.id === id)) await libraryList.refresh();
   await songsList.refresh();
 }
 
@@ -220,5 +261,16 @@ export async function deleteSong(id: string): Promise<void> {
   }
   const { error } = await supabase.from('songs').delete().eq('id', id);
   if (error) throw error;
+  if (libraryList.getSnapshot()?.some((e) => e.song.id === id)) await libraryList.refresh();
   await songsList.refresh();
+}
+
+/** Copy a (Library) song into the user's own songs, whole, to edit freely. */
+export async function copySongToMine(song: Song): Promise<string> {
+  const current = songsList.getSnapshot() ?? (await fetchSongs());
+  const max = current.reduce((m, s) => Math.max(m, s.order), 0);
+  const id = newId();
+  await upsertSong({ ...song, id, order: max + 1, createdAt: now(), updatedAt: now() });
+  await songsList.refresh();
+  return id;
 }

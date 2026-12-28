@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useNav } from './nav';
-import { InboxBadge } from './InboxBadge';
+import { InboxBadge, ReviewsBadge } from './InboxBadge';
 
 export function BottomNav() {
   const nav = useNav();
@@ -27,6 +27,7 @@ export function BottomNav() {
             <Icon size={20} />
             {label}
             {to === '/inbox' && <InboxBadge variant="bottom" />}
+            {to === '/admin/reviews' && <ReviewsBadge variant="bottom" />}
           </NavLink>
         ))}
       </div>

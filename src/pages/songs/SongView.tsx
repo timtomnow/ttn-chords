@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ListMusic, Minus, MoveHorizontal, Pencil, Play, Plus } from 'lucide-react';
+import { ArrowLeft, Copy, Library, ListMusic, Minus, MoveHorizontal, Pencil, Play, Plus } from 'lucide-react';
+import { useAuth } from '@/auth/AuthProvider';
+import { ReviewPanel } from '@/components/songs/Review';
 import {
+  copySongToMine,
+  useIsLibrarySong,
   useSongwriterMode,
   useIsOwnedSong,
   useRhythmPatternsByIds,
@@ -37,12 +41,24 @@ export function SongView() {
   return <View key={song.id} song={song} />;
 }
 
-function View({ song }: { song: Song }) {
+/**
+ * The song page. `preview` (the admin review page) shows the song only — no
+ * actions, no notes, no review panel.
+ */
+export function SongSheet({ song, preview = false }: { song: Song; preview?: boolean }) {
+  return <View song={song} preview={preview} />;
+}
+
+function View({ song, preview = false }: { song: Song; preview?: boolean }) {
   const navigate = useNavigate();
   const songwriter = useSongwriterMode();
+  const { isAdmin } = useAuth();
   // Bundle (paid) songs aren't the user's to edit — only personal songs are.
+  // Library songs are shared; only admins edit them (everyone else copies).
   const owned = useIsOwnedSong(song.id);
-  const canEdit = songwriter && owned;
+  const library = useIsLibrarySong(song.id);
+  const canEdit = !preview && songwriter && (owned || (isAdmin && library));
+  const [copying, setCopying] = useState(false);
   const [transpose, setTranspose] = useState(0);
   const difficulties = sortedDifficulties(song);
   const [diffId, setDiffId] = useState(song.defaultDifficultyId);
@@ -74,6 +90,7 @@ function View({ song }: { song: Song }) {
 
   return (
     <div>
+      {!preview && (
       <div className="mb-4 flex items-center justify-between">
         <button className="btn-ghost -ml-2" onClick={() => navigate('/songs')}>
           <ArrowLeft size={16} /> Songs
@@ -107,6 +124,7 @@ function View({ song }: { song: Song }) {
           </button>
         </div>
       </div>
+      )}
 
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight">{song.title}</h1>
@@ -122,6 +140,32 @@ function View({ song }: { song: Song }) {
             .join(' · ') || '—'}
         </p>
       </header>
+
+      {!preview && owned && <ReviewPanel song={song} />}
+      {!preview && library && (
+        <section className="card mb-5 flex flex-wrap items-center gap-2 p-3 text-sm">
+          <Library size={16} className="text-accent" />
+          <span className="text-ink-600 dark:text-ink-300">
+            Library song — shared with everyone.{isAdmin ? ' As an admin you can edit it.' : ''}
+          </span>
+          <button
+            className="btn-secondary ml-auto px-3 py-1 text-sm"
+            disabled={copying}
+            onClick={async () => {
+              setCopying(true);
+              try {
+                const id = await copySongToMine(song);
+                navigate(`/songs/${id}`);
+              } finally {
+                setCopying(false);
+              }
+            }}
+            title="Copy into your own songs to change it"
+          >
+            <Copy size={14} /> Make my own copy
+          </button>
+        </section>
+      )}
 
       {difficulties.length > 1 && (
         <div className="mb-3 flex items-center gap-2">
@@ -227,7 +271,7 @@ function View({ song }: { song: Song }) {
         })}
       </div>
 
-      <SongNotes songId={song.id} />
+      {!preview && <SongNotes songId={song.id} />}
 
       {popover && (
         <ChordPopover

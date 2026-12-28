@@ -5,7 +5,8 @@
 
 import { supabase } from '@/lib/supabase/client';
 import { isGuestMode, subscribeGuestMode } from '@/lib/guest';
-import { songsList, entitledSongsList } from './songs';
+import { songsList, entitledSongsList, libraryList } from './songs';
+import { mySubmissionsList, reviewQueueList } from './reviews';
 import { setlistsList } from './setlists';
 import { storefrontList, entitlementsList } from './bundles';
 import { notificationsList } from './notifications';
@@ -17,6 +18,8 @@ const userScoped = [
   entitledSongsList,
   entitlementsList,
   notificationsList,
+  mySubmissionsList,
+  reviewQueueList,
 ];
 
 let currentUserId: string | null = null;
@@ -41,6 +44,8 @@ function sync(): void {
   // The storefront is the same for everyone (active bundles); just re-pull so
   // a fresh login reflects any newly-activated bundles.
   void storefrontList.refresh();
+  // The Library is the same for everyone (guests too); re-pull on any change.
+  void libraryList.refresh();
 }
 
 export function initCloudSync(): void {

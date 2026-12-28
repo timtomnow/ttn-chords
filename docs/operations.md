@@ -23,8 +23,9 @@ accounts and don't "reset" state by deleting rows.
   local email links, `http://localhost:5174/ttn-chords/**`.
 
 ## Database migrations
-- SQL lives in `supabase/migrations/` (`0001` … `0006` applied). Add the next
-  number for any change.
+- SQL lives in `supabase/migrations/` (`0001` … `0006` applied; **`0007_song_reviews.sql`
+  — song submissions + Library — must be run** before that feature works; until
+  then the Library list is just empty). Add the next number for any change.
 - Migrations must be **additive and idempotent** (`if not exists`,
   `create or replace`, guarded `alter`s) and are run by hand in the `ttn-chords`
   SQL editor. Flag anything that drops or rewrites data before running it.
@@ -69,6 +70,17 @@ In `supabase/functions/`: `redeem-code`, `create-checkout`, `square-webhook`.
 - Sandbox vs live is just which token/location/webhook key are in the secrets
   plus `SQUARE_ENVIRONMENT`. **Check which mode is active before a test
   purchase** — in live mode it charges real money.
+
+## Testing checklist (song reviews, after 0007)
+- Signed-in test user: submit a song → it shows **Under review**; the admin's
+  **Reviews** badge counts it. Admin requests changes with a comment → the user
+  sees **Changes requested** + the comment, replies, edits, **Resubmit**s.
+  Admin approves → it appears under **Library** in everyone's Songs (and not
+  twice for the submitter, whose own copy says **In library**).
+- Guest: submit → **Under review** (tracked in this browser); no comments box.
+- An 11th submission under review for one user (or across all guests) is
+  refused with "Too many songs under review".
+- A second user can't read the first user's submissions or comments.
 
 ## Testing checklist (after payment/RLS changes)
 - Buy a priced, unowned bundle → Square checkout → redirected back → purchase,

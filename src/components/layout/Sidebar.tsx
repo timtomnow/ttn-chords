@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { HelpCircle, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
 import { useNav } from './nav';
-import { InboxBadge } from './InboxBadge';
+import { InboxBadge, ReviewsBadge } from './InboxBadge';
 import { useAuth } from '@/auth/AuthProvider';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -29,12 +29,13 @@ export function Sidebar() {
                 <Icon size={18} />
                 {label}
                 {to === '/inbox' && <InboxBadge variant="sidebar" />}
+                {to === '/admin/reviews' && <ReviewsBadge variant="sidebar" />}
               </NavLink>
             </li>
           ))}
           {isAdmin && (
             <li>
-              <NavLink to="/admin" className={linkClass}>
+              <NavLink to="/admin" end className={linkClass}>
                 <ShieldCheck size={18} />
                 Admin
               </NavLink>

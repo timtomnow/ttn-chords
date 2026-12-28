@@ -1,30 +1,38 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Music, Plus, Search } from 'lucide-react';
+import { Library, Music, Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
-import { createSong, useSongwriterMode, useSongs } from '@/db/repo';
+import { createSong, useLibrarySongs, useMySubmissions, useSongwriterMode, useSongs } from '@/db/repo';
+import { SubmissionBadge } from '@/components/songs/Review';
+import type { Song } from '@/types';
 import { parseChordPro } from '@/lib/chordpro';
 
 export function SongList() {
   const songs = useSongs();
+  const library = useLibrarySongs();
+  const submissions = useMySubmissions();
   const navigate = useNavigate();
   const songwriter = useSongwriterMode();
   const [query, setQuery] = useState('');
   const [importOpen, setImportOpen] = useState(false);
 
-  const filtered = useMemo(() => {
-    if (!songs) return undefined;
+  const match = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return songs;
-    return songs.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        (s.artist ?? '').toLowerCase().includes(q) ||
-        s.tags.some((t) => t.includes(q)),
-    );
-  }, [songs, query]);
+    return (list: Song[] | undefined) =>
+      !list || !q
+        ? list
+        : list.filter(
+            (s) =>
+              s.title.toLowerCase().includes(q) ||
+              (s.artist ?? '').toLowerCase().includes(q) ||
+              s.tags.some((t) => t.includes(q)),
+          );
+  }, [query]);
+  const filtered = useMemo(() => match(songs), [match, songs]);
+  const filteredLibrary = useMemo(() => match(library), [match, library]);
+  const any = (songs?.length ?? 0) + (library?.length ?? 0) > 0;
 
   async function quickAdd() {
     const id = await createSong({ title: 'Untitled song' });
@@ -50,7 +58,7 @@ export function SongList() {
         }
       />
 
-      {songs && songs.length > 0 && (
+      {any && (
         <div className="relative mb-5">
           <Search
             size={16}
@@ -65,7 +73,7 @@ export function SongList() {
         </div>
       )}
 
-      {songs === undefined ? null : songs.length === 0 ? (
+      {songs === undefined ? null : !any ? (
         <EmptyState
           icon={Music}
           title="No songs yet"
@@ -83,36 +91,69 @@ export function SongList() {
           }
         />
       ) : (
-        <ul className="space-y-2">
-          {filtered?.map((s) => (
-            <li key={s.id}>
-              <button
-                onClick={() => navigate(s.id)}
-                className="card flex w-full items-center justify-between px-4 py-3 text-left transition hover:border-accent"
-              >
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{s.title}</div>
-                  <div className="truncate text-sm text-ink-500 dark:text-ink-400">
-                    {[s.artist, s.key && `Key ${s.key}`].filter(Boolean).join(' · ') || '—'}
-                  </div>
-                </div>
-                {s.tags.length > 0 && (
-                  <div className="ml-3 hidden shrink-0 gap-1 sm:flex">
-                    {s.tags.slice(0, 3).map((t) => (
-                      <span key={t} className="chip">
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {filtered && filtered.length > 0 && (
+            <>
+              {library && library.length > 0 && <h2 className="label mb-2">My songs</h2>}
+              <ul className="space-y-2">
+                {filtered.map((s) => (
+                  <SongRow
+                    key={s.id}
+                    song={s}
+                    onOpen={() => navigate(s.id)}
+                    badge={<SubmissionBadge status={submissions?.get(s.id)?.status} />}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+          {filteredLibrary && filteredLibrary.length > 0 && (
+            <>
+              <h2 className="label mb-2 mt-6 flex items-center gap-1.5">
+                <Library size={13} /> Library
+              </h2>
+              <ul className="space-y-2">
+                {filteredLibrary.map((s) => (
+                  <SongRow key={s.id} song={s} onOpen={() => navigate(s.id)} />
+                ))}
+              </ul>
+            </>
+          )}
+        </>
       )}
 
       <ImportModal open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
+  );
+}
+
+function SongRow({ song: s, onOpen, badge }: { song: Song; onOpen: () => void; badge?: React.ReactNode }) {
+  return (
+    <li>
+      <button
+        onClick={onOpen}
+        className="card flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:border-accent"
+      >
+        <div className="min-w-0">
+          <div className="truncate font-medium">{s.title}</div>
+          <div className="truncate text-sm text-ink-500 dark:text-ink-400">
+            {[s.artist, s.key && `Key ${s.key}`].filter(Boolean).join(' · ') || '—'}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {s.tags.length > 0 && (
+            <div className="hidden gap-1 sm:flex">
+              {s.tags.slice(0, 3).map((t) => (
+                <span key={t} className="chip">
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+          {badge}
+        </div>
+      </button>
+    </li>
   );
 }
 

@@ -117,6 +117,25 @@ identity. The compiled events stay canonical; the grid is a source you recompile
 from (like `Song.source`). `eventsToGrid` is approximate (can't recover `%` or
 repeat brackets).
 
+### Song submissions & the Library
+Anyone can submit one of their songs for the shared **Library**
+(`db/cloud/reviews.ts`, migration 0007): the submission is a **snapshot**, so
+the author keeps editing their copy. Signed-in users submit as themselves;
+guests submit anonymously and keep the submission ids in localStorage, reading
+status via an RPC. The database caps submissions **under review** (pending or
+changes requested) at 10 per submitter, all guests sharing one bucket. Admins
+work the queue at **Reviews** (`/admin/reviews`, a nav badge counts pending):
+the snapshot renders with the song page's own layout (`SongSheet preview`);
+**Approve** (RPC) publishes it as a Library song — an approved *update* of the
+same song replaces its Library copy — **Request changes** (signed-in
+submissions only) adds a comment and sends it back, **Decline** ends it.
+Library songs are `songs` rows with `is_library` and no owner: listed under
+**Library** in everyone's Songs tab (minus ones from the user's own songs —
+their copy carries the **In library** badge), usable in setlists, read-only
+except for admins; anyone can **Make my own copy**. Each of the user's songs
+shows its latest submission status. The static starter bundles and paid cloud
+bundles are unchanged.
+
 ### Bundled vs. user data
 - Common chord charts and default instruments ship as **static data** in
   `src/lib/chords/`; the `instruments` / `chordDefinitions` tables hold only

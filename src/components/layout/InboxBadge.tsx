@@ -1,11 +1,20 @@
-// Unread-notification badge for the Inbox nav entry. Subscribes to the shared
+// Count badges for nav entries: unread notifications (Inbox) and songs waiting
+// for review (Reviews, admins). Subscribes to the shared
 // notifications cache, so it lights up the moment a notification arrives or is
 // read. Two looks: a count pill in the sidebar, a dot on the bottom tab bar.
 
-import { useUnreadNotificationCount } from '@/db/repo';
+import { usePendingReviewCount, useUnreadNotificationCount } from '@/db/repo';
 
 export function InboxBadge({ variant }: { variant: 'sidebar' | 'bottom' }) {
-  const count = useUnreadNotificationCount();
+  return <CountBadge variant={variant} count={useUnreadNotificationCount()} />;
+}
+
+/** Songs waiting for an admin's review (the Reviews nav entry). */
+export function ReviewsBadge({ variant }: { variant: 'sidebar' | 'bottom' }) {
+  return <CountBadge variant={variant} count={usePendingReviewCount()} />;
+}
+
+function CountBadge({ variant, count }: { variant: 'sidebar' | 'bottom'; count: number | undefined }) {
   if (!count) return null;
 
   if (variant === 'bottom') {

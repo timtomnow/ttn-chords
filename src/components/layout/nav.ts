@@ -6,6 +6,7 @@ import {
   Store,
   Bell,
   Settings,
+  ClipboardCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -27,6 +28,7 @@ export const NAV: NavEntry[] = [
   { to: '/tools', label: 'Tools', icon: Wrench },
   { to: '/store', label: 'Store', icon: Store, adminOnly: true },
   { to: '/inbox', label: 'Inbox', icon: Bell, adminOnly: true },
+  { to: '/admin/reviews', label: 'Reviews', icon: ClipboardCheck, adminOnly: true },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

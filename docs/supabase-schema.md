@@ -339,6 +339,55 @@ with check (
 
 ---
 
+## Song submissions & the shared Library (migration 0007)
+
+Users **and guests** submit a snapshot of one of their songs; an admin approves
+it into the **Library** (songs everyone can read) or declines it.
+
+```sql
+-- songs gains Library columns; the owner-or-bundle check is widened.
+alter table public.songs add column is_library boolean not null default false;
+alter table public.songs add column origin_song_id uuid;  -- submitter's song it came from
+-- check (owner_id is not null or bundle_id is not null or is_library)
+
+create table public.song_submissions (
+  id uuid primary key default gen_random_uuid(),
+  song_id uuid not null,                         -- submitter's song (cloud or guest-local id)
+  submitter_id uuid references profiles(id),     -- NULL = guest
+  title text not null, artist text, content jsonb not null,   -- the snapshot (< 1 MB)
+  status text not null default 'pending'
+    check (status in ('pending','changes_requested','approved','denied')),
+  library_song_id uuid references songs(id), reviewed_by uuid, reviewed_at timestamptz,
+  created_at timestamptz, updated_at timestamptz
+);
+
+create table public.submission_comments (
+  id uuid primary key, submission_id uuid references song_submissions(id) on delete cascade,
+  author_id uuid not null references profiles(id), body text (1–4000), created_at timestamptz
+);
+```
+
+Policies and rules:
+- `songs_library_select` — **anyone** (anon included) reads `is_library` songs.
+  Writes stay admin-only (`songs_admin_write`).
+- `song_submissions`: read your own (admins all); insert as yourself, or as a
+  guest (`auth.uid() is null` ⇒ `submitter_id is null`), always `pending` and
+  unreviewed; the submitter may **resubmit** (update their own while `pending` /
+  `changes_requested`, back to `pending`); admins do everything else.
+- **Limit:** trigger `enforce_submission_limit` (SECURITY DEFINER) refuses a row
+  entering review when that submitter already has 10 `pending` /
+  `changes_requested` — all guests share the `NULL` bucket. Error text:
+  `too_many_under_review`.
+- `submission_comments`: readable by that submission's submitter and admins;
+  insertable as yourself on a **signed-in** submission you made (or any, as
+  admin). Guest submissions never take comments.
+- RPC `approve_submission(id)` (admin, SECURITY DEFINER, one transaction):
+  inserts a Library song (new id, `origin_song_id` = the submitter's song) — or
+  updates the one an earlier approval of the same song by the same submitter
+  created — and marks the submission approved.
+- RPC `submission_statuses(ids[])` (anon + authenticated): id/song/status for
+  the ids given — how guests, who can't read rows, see their status.
+
 ## Storefront read helpers (SECURITY DEFINER RPCs)
 
 So logged-out / non-entitled visitors can see a useful catalogue without the

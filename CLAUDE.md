@@ -46,6 +46,11 @@ phase plan or status log any more — git history is the record of what was done
   user (return nothing / render nothing).
 - **Reports, Store and Inbox are admin-only for now** (beta): `adminOnly` in
   `src/components/layout/nav.ts` + `RequireAdmin` routes in `App.tsx`.
+- **Song submissions → Library** (`src/db/cloud/reviews.ts`, migration 0007):
+  users and guests submit snapshots; admins review at **Reviews**
+  (`/admin/reviews`). Library songs are shared, read-only `songs` rows
+  (`is_library`) shown to everyone, guests included — keep that read path
+  working without a session.
 
 ## What this is
 **TTN Chords** — a Supabase-backed PWA for a music teacher running **group

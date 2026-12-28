@@ -55,6 +55,10 @@ export type Database = {
           title: string;
           content: Json;
           created_at: string;
+          /** Shared Library song (approved submission): readable by everyone. */
+          is_library: boolean;
+          /** The submitter's song id a Library song was approved from. */
+          origin_song_id: string | null;
         };
         Insert: {
           id: string;
@@ -63,13 +67,69 @@ export type Database = {
           title: string;
           content?: Json;
           created_at?: string;
+          is_library?: boolean;
+          origin_song_id?: string | null;
         };
         Update: {
           owner_id?: string | null;
           bundle_id?: string | null;
           title?: string;
           content?: Json;
+          is_library?: boolean;
+          origin_song_id?: string | null;
         };
+        Relationships: [];
+      };
+      // A snapshot of a user's (or guest's) song submitted for the Library.
+      song_submissions: {
+        Row: {
+          id: string;
+          song_id: string;
+          submitter_id: string | null;
+          title: string;
+          artist: string | null;
+          content: Json;
+          status: SubmissionStatus;
+          library_song_id: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          song_id: string;
+          submitter_id?: string | null;
+          title: string;
+          artist?: string | null;
+          content: Json;
+          status?: SubmissionStatus;
+        };
+        Update: {
+          title?: string;
+          artist?: string | null;
+          content?: Json;
+          status?: SubmissionStatus;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      submission_comments: {
+        Row: {
+          id: string;
+          submission_id: string;
+          author_id: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          submission_id: string;
+          author_id: string;
+          body: string;
+        };
+        Update: Record<string, never>;
         Relationships: [];
       };
       // JSON aggregate: the full app Setlist (incl. entries[]) lives in `content`.
@@ -267,12 +327,23 @@ export type Database = {
         Args: { p_bundle_id: string };
         Returns: { id: string; title: string }[];
       };
+      approve_submission: {
+        Args: { p_id: string };
+        Returns: string;
+      };
+      submission_statuses: {
+        Args: { p_ids: string[] };
+        Returns: { id: string; song_id: string; status: SubmissionStatus; updated_at: string }[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
 };
 
+export type SubmissionStatus = 'pending' | 'changes_requested' | 'approved' | 'denied';
+export type SubmissionRow = Database['public']['Tables']['song_submissions']['Row'];
+export type SubmissionCommentRow = Database['public']['Tables']['submission_comments']['Row'];
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 export type NotificationRow = Database['public']['Tables']['notifications']['Row'];
 export type SongNoteRow = Database['public']['Tables']['song_notes']['Row'];

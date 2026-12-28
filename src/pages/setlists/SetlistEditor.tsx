@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -30,6 +30,7 @@ import {
   updateSetlist,
   useSetlist,
   useSongs,
+  useLibrarySongs,
   useSongsByIds,
 } from '@/db/repo';
 import type { Setlist, SetlistEntry } from '@/types';
@@ -289,7 +290,10 @@ function AddSongsModal({
   onClose: () => void;
   onAdd: (ids: string[]) => void;
 }) {
-  const songs = useSongs();
+  const mine = useSongs();
+  const library = useLibrarySongs();
+  // Own songs first, then shared Library songs.
+  const songs = useMemo(() => (mine || library ? [...(mine ?? []), ...(library ?? [])] : undefined), [mine, library]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
 
