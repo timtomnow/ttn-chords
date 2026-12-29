@@ -421,6 +421,27 @@ export function PerformShell({
               </p>
             </section>
 
+            {!!song.riffs?.length && (
+              <section className="mt-6 space-y-3">
+                <h2 className="label">Riffs</h2>
+                <label className="card flex cursor-pointer items-center justify-between gap-3 p-4">
+                  <span className="text-sm">
+                    Play riffs
+                    <span className="block text-xs text-ink-500 dark:text-ink-400">
+                      Sound this song’s riffs (✱) along with playback in the Highway and Prompter
+                      views. The tab shows either way.
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5 shrink-0 accent-accent"
+                    checked={settings?.playRiffs !== false}
+                    onChange={(e) => void saveSettings({ playRiffs: e.target.checked })}
+                  />
+                </label>
+              </section>
+            )}
+
             <section className="mt-6 space-y-3">
               <h2 className="label">Highway</h2>
               <div className="card p-4">

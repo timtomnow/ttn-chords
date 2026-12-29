@@ -38,9 +38,9 @@ export function Settings() {
     try {
       const r = await importLocalData();
       setImportMsg(
-        r.songs === 0 && r.setlists === 0
+        r.songs === 0 && r.setlists === 0 && r.riffs === 0
           ? `Nothing new to import${r.skipped ? ` (${r.skipped} already in the cloud)` : ''}.`
-          : `Imported ${r.songs} song(s) and ${r.setlists} setlist(s)` +
+          : `Imported ${r.songs} song(s), ${r.setlists} setlist(s) and ${r.riffs} riff(s)` +
               (r.skipped ? `, skipped ${r.skipped} already present.` : '.'),
       );
     } catch (err) {

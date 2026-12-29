@@ -1,0 +1,551 @@
+// Riffs — short tabs for guitar / ukulele / bass. The pure side: the step grid
+// a riff is edited on, exact (rational) beat arithmetic, note edits, how the tab
+// is written (h / p / slide / bend …), and what it sounds like (a list of
+// timed, pitched sounds the synth can schedule). No React, no audio. Tested.
+//
+// A riff is bars × a per-bar subdivision (8ths, 16ths, triplets …). Notes keep
+// an exact onset in quarter-note beats (`Beats`, like chord events), so changing
+// a bar's grid never loses timing that still fits, and a riff dropped into a
+// song lands on the song's own beat axis without rounding.
+
+import { getFretboardInstrument, MAX_FRET } from '@/lib/fretboard';
+import type {
+  Beats,
+  Riff,
+  RiffInstrument,
+  RiffLink,
+  RiffNote,
+  RiffPracticeSettings,
+  TimeSignature,
+} from '@/types';
+
+const EPS = 1e-6;
+
+// ───────── Rational beats ─────────
+
+function gcd(a: number, b: number): number {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b) [a, b] = [b, a % b];
+  return a || 1;
+}
+
+export function reduceBeats(b: Beats): Beats {
+  const g = gcd(b.n, b.d);
+  const s = b.d < 0 ? -1 : 1;
+  return { n: (s * b.n) / g, d: (s * b.d) / g };
+}
+
+export function addBeats(a: Beats, b: Beats): Beats {
+  return reduceBeats({ n: a.n * b.d + b.n * a.d, d: a.d * b.d });
+}
+
+export function num(b: Beats): number {
+  return b.n / b.d;
+}
+
+export function sameBeat(a: Beats, b: Beats): boolean {
+  return Math.abs(num(a) - num(b)) < EPS;
+}
+
+// ───────── Bars, steps, length ─────────
+
+/** Grid choices for a bar (steps per quarter-note beat). */
+export const SUBDIVISIONS: { value: number; label: string; short: string }[] = [
+  { value: 1, label: 'Quarter notes', short: '♩' },
+  { value: 2, label: 'Eighth notes', short: '♪' },
+  { value: 3, label: 'Triplets', short: '3' },
+  { value: 4, label: 'Sixteenth notes', short: '♬' },
+  { value: 6, label: 'Sixteenth triplets', short: '6' },
+];
+
+export const RIFF_TIME_SIGNATURES: TimeSignature[] = [
+  { beats: 4, unit: 4 },
+  { beats: 3, unit: 4 },
+  { beats: 2, unit: 4 },
+  { beats: 6, unit: 8 },
+  { beats: 12, unit: 8 },
+];
+
+export const MAX_RIFF_BARS = 16;
+
+/** A bar's length in quarter-note beats, exactly. */
+export function barLength(ts: TimeSignature): Beats {
+  return reduceBeats({ n: ts.beats * 4, d: ts.unit });
+}
+
+/** Where bar `i` starts, in quarter-note beats from the riff start. */
+export function barStart(riff: Pick<Riff, 'timeSignature'>, i: number): Beats {
+  const len = barLength(riff.timeSignature);
+  return reduceBeats({ n: len.n * i, d: len.d });
+}
+
+/** The riff's total length in quarter-note beats. */
+export function riffLength(riff: Pick<Riff, 'timeSignature' | 'bars'>): number {
+  return num(barStart(riff, riff.bars.length));
+}
+
+export type RiffStep = {
+  /** Index in the whole riff's step list. */
+  index: number;
+  bar: number;
+  /** Step number within its bar. */
+  inBar: number;
+  beat: Beats;
+  /** First step of a bar / of a quarter-note beat. */
+  barStart: boolean;
+  beatStart: boolean;
+  /** Counting syllable: 1 e & a, 1 trip let, 1 &. Beat number on a beat. */
+  count: string;
+  /** Steps per beat in this bar. */
+  subdivision: number;
+};
+
+function countSyllable(sub: number, k: number, beatNo: number): string {
+  if (k === 0) return String(beatNo);
+  if (sub === 2) return '&';
+  if (sub === 4) return ['', 'e', '&', 'a'][k];
+  if (sub === 3) return ['', 'trip', 'let'][k];
+  return '·';
+}
+
+/** Every step of the riff's grid, in order. */
+export function riffSteps(riff: Pick<Riff, 'timeSignature' | 'bars'>): RiffStep[] {
+  const out: RiffStep[] = [];
+  const len = num(barLength(riff.timeSignature));
+  riff.bars.forEach((bar, bi) => {
+    const sub = Math.max(1, Math.round(bar.subdivision));
+    const start = barStart(riff, bi);
+    const n = Math.max(1, Math.round(len * sub));
+    for (let k = 0; k < n; k++) {
+      const beat = addBeats(start, { n: k, d: sub });
+      const inBeat = k % sub;
+      out.push({
+        index: out.length,
+        bar: bi,
+        inBar: k,
+        beat,
+        barStart: k === 0,
+        beatStart: inBeat === 0,
+        count: countSyllable(sub, inBeat, Math.floor(k / sub) + 1),
+        subdivision: sub,
+      });
+    }
+  });
+  return out;
+}
+
+/** The step a beat falls on (exactly), or -1. */
+export function stepIndexAt(steps: RiffStep[], beat: Beats | number): number {
+  const b = typeof beat === 'number' ? beat : num(beat);
+  return steps.findIndex((s) => Math.abs(num(s.beat) - b) < EPS);
+}
+
+/** The step a beat is in (the last step starting at or before it), or -1. */
+export function stepIndexIn(steps: RiffStep[], beat: number): number {
+  let idx = -1;
+  for (const s of steps) {
+    if (num(s.beat) <= beat + EPS) idx = s.index;
+    else break;
+  }
+  return idx;
+}
+
+// ───────── Instruments ─────────
+
+/** Open-string MIDI notes, thickest first (the Fretboard tool's order). */
+export function riffStrings(instrument: RiffInstrument): number[] {
+  return getFretboardInstrument(instrument).strings;
+}
+
+// ───────── Creating / normalizing ─────────
+
+export const DEFAULT_RIFF_TEMPO = 80;
+
+export function newRiff(id: string, patch: Partial<Riff> = {}): Riff {
+  const now = Date.now();
+  return {
+    id,
+    name: 'New riff',
+    instrument: 'guitar',
+    timeSignature: { beats: 4, unit: 4 },
+    bars: [{ subdivision: 2 }, { subdivision: 2 }],
+    notes: [],
+    tempo: DEFAULT_RIFF_TEMPO,
+    createdAt: now,
+    updatedAt: now,
+    ...patch,
+  };
+}
+
+/** Bring a stored riff up to shape (old / hand-edited / partial rows). */
+export function normalizeRiff(raw: unknown): Riff {
+  const r = (raw ?? {}) as Partial<Riff>;
+  const ts =
+    r.timeSignature && r.timeSignature.beats > 0 && r.timeSignature.unit > 0
+      ? r.timeSignature
+      : { beats: 4, unit: 4 };
+  const bars =
+    Array.isArray(r.bars) && r.bars.length
+      ? r.bars.map((b) => ({ subdivision: Math.max(1, Math.round(b?.subdivision ?? 2)) }))
+      : [{ subdivision: 2 }];
+  const strings = riffStrings(r.instrument ?? 'guitar').length;
+  const notes = (Array.isArray(r.notes) ? r.notes : []).filter(
+    (n): n is RiffNote =>
+      !!n &&
+      typeof n.id === 'string' &&
+      Number.isInteger(n.string) &&
+      n.string >= 0 &&
+      n.string < strings &&
+      typeof n.fret === 'number' &&
+      !!n.beat &&
+      n.beat.d > 0,
+  );
+  return {
+    id: r.id ?? '',
+    name: r.name ?? 'Riff',
+    instrument: r.instrument ?? 'guitar',
+    timeSignature: ts,
+    bars,
+    notes: sortNotes(notes),
+    tempo: r.tempo,
+    description: r.description,
+    createdAt: r.createdAt ?? Date.now(),
+    updatedAt: r.updatedAt ?? Date.now(),
+  };
+}
+
+export function sortNotes(notes: RiffNote[]): RiffNote[] {
+  return [...notes].sort((a, b) => num(a.beat) - num(b.beat) || a.string - b.string);
+}
+
+// ───────── Edits (all return a new riff) ─────────
+
+export function notesAtBeat(riff: Riff, beat: Beats): RiffNote[] {
+  return riff.notes.filter((n) => sameBeat(n.beat, beat));
+}
+
+export function noteAt(riff: Riff, string: number, beat: Beats): RiffNote | undefined {
+  return riff.notes.find((n) => n.string === string && sameBeat(n.beat, beat));
+}
+
+/**
+ * Put a fret on a string at a beat. An existing note there keeps its
+ * techniques and just changes fret (a dead note stops being dead).
+ */
+export function setNote(
+  riff: Riff,
+  string: number,
+  beat: Beats,
+  fret: number,
+  makeId: () => string,
+): Riff {
+  const f = Math.max(0, Math.min(MAX_FRET, Math.round(fret)));
+  const existing = noteAt(riff, string, beat);
+  const notes = existing
+    ? riff.notes.map((n) => (n === existing ? { ...n, fret: f, dead: undefined } : n))
+    : [...riff.notes, { id: makeId(), string, fret: f, beat: reduceBeats(beat) }];
+  return { ...riff, notes: sortNotes(notes) };
+}
+
+export function updateNote(riff: Riff, id: string, patch: Partial<RiffNote>): Riff {
+  return {
+    ...riff,
+    notes: sortNotes(
+      riff.notes.map((n) => {
+        if (n.id !== id) return n;
+        const next: RiffNote = { ...n, ...patch };
+        // Drop cleared flags so stored JSON stays tidy.
+        for (const k of Object.keys(next) as (keyof RiffNote)[]) {
+          if (next[k] === undefined || next[k] === false) delete next[k];
+        }
+        return next;
+      }),
+    ),
+  };
+}
+
+export function removeNote(riff: Riff, id: string): Riff {
+  return { ...riff, notes: riff.notes.filter((n) => n.id !== id) };
+}
+
+/** Drop notes that no longer fit (past the end, or on a missing string). */
+function prune(riff: Riff): Riff {
+  const end = riffLength(riff);
+  const strings = riffStrings(riff.instrument).length;
+  return {
+    ...riff,
+    notes: riff.notes.filter((n) => num(n.beat) < end - EPS && n.string < strings),
+  };
+}
+
+/** Grow (repeating the last bar's grid) or shrink the riff to `count` bars. */
+export function setBarCount(riff: Riff, count: number): Riff {
+  const n = Math.max(1, Math.min(MAX_RIFF_BARS, Math.round(count)));
+  const bars = riff.bars.slice(0, n);
+  const last = riff.bars[riff.bars.length - 1] ?? { subdivision: 2 };
+  while (bars.length < n) bars.push({ ...last });
+  return prune({ ...riff, bars });
+}
+
+/**
+ * Change one bar's grid. Notes in that bar snap to the nearest new step; if
+ * two land on the same string and step, the earlier one wins.
+ */
+export function setSubdivision(riff: Riff, barIndex: number, subdivision: number): Riff {
+  const sub = Math.max(1, Math.round(subdivision));
+  const bars = riff.bars.map((b, i) => (i === barIndex ? { subdivision: sub } : b));
+  const start = num(barStart(riff, barIndex));
+  const end = num(barStart(riff, barIndex + 1));
+  const stepsInBar = Math.round((end - start) * sub);
+  const taken = new Set<string>();
+  const notes: RiffNote[] = [];
+  for (const note of sortNotes(riff.notes)) {
+    const b = num(note.beat);
+    if (b < start - EPS || b >= end - EPS) {
+      notes.push(note);
+      continue;
+    }
+    const k = Math.min(stepsInBar - 1, Math.round((b - start) * sub));
+    const key = `${note.string}:${k}`;
+    if (taken.has(key)) continue;
+    taken.add(key);
+    notes.push({ ...note, beat: addBeats(barStart(riff, barIndex), { n: k, d: sub }) });
+  }
+  return { ...riff, bars, notes: sortNotes(notes) };
+}
+
+/**
+ * Change the time signature. Notes keep their absolute beats; each bar's grid
+ * is kept; notes past the new end, or off the new grid, are dropped or snapped
+ * by re-applying each bar's subdivision.
+ */
+export function setTimeSignature(riff: Riff, ts: TimeSignature): Riff {
+  let next = prune({ ...riff, timeSignature: ts });
+  next.bars.forEach((b, i) => {
+    next = setSubdivision(next, i, b.subdivision);
+  });
+  return next;
+}
+
+/** Switch instrument. Strings keep their index (thickest first); notes on a
+ *  string the new instrument doesn't have are removed. */
+export function setInstrument(riff: Riff, instrument: RiffInstrument): Riff {
+  return prune({ ...riff, instrument });
+}
+
+/** How many notes `setInstrument` would remove. */
+export function notesLostByInstrument(riff: Riff, instrument: RiffInstrument): number {
+  const strings = riffStrings(instrument).length;
+  return riff.notes.filter((n) => n.string >= strings).length;
+}
+
+/** Shift every note by whole frets (clamped notes that would go below 0 are left). */
+export function shiftFrets(riff: Riff, delta: number): Riff | null {
+  if (riff.notes.some((n) => !n.dead && (n.fret + delta < 0 || n.fret + delta > MAX_FRET))) {
+    return null;
+  }
+  return { ...riff, notes: riff.notes.map((n) => (n.dead ? n : { ...n, fret: n.fret + delta })) };
+}
+
+/** A copy with a fresh id (and fresh timestamps) — e.g. dropping a library riff
+ *  into a song, or saving a song's riff to the library. */
+export function copyRiff(riff: Riff, id: string, patch: Partial<Riff> = {}): Riff {
+  const now = Date.now();
+  return { ...structuredCloneRiff(riff), id, createdAt: now, updatedAt: now, ...patch };
+}
+
+function structuredCloneRiff(riff: Riff): Riff {
+  return JSON.parse(JSON.stringify(riff)) as Riff;
+}
+
+// ───────── How the tab is written ─────────
+
+/** The previous note on the same string, if any. */
+export function previousOnString(riff: Riff, note: RiffNote): RiffNote | undefined {
+  let prev: RiffNote | undefined;
+  for (const n of riff.notes) {
+    if (n.string !== note.string) continue;
+    if (num(n.beat) < num(note.beat) - EPS) prev = n;
+  }
+  return prev;
+}
+
+/** The text in the tab cell: 5, x, (5), <12>. */
+export function fretText(note: RiffNote): string {
+  if (note.dead) return 'x';
+  if (note.harmonic) return `<${note.fret}>`;
+  if (note.ghost) return `(${note.fret})`;
+  return String(note.fret);
+}
+
+/** The letter drawn between two connected notes: h, p, /, \, t. */
+export function linkSymbol(link: RiffLink, fromFret: number | null, toFret: number): string {
+  if (link === 'hammer') return 'h';
+  if (link === 'pull') return 'p';
+  if (link === 'tap') return 't';
+  if (fromFret !== null && toFret < fromFret) return '\\';
+  return '/';
+}
+
+export function bendText(semitones: number): string {
+  if (semitones === 1) return '½';
+  if (semitones === 2) return 'full';
+  if (semitones === 3) return '1½';
+  return `${semitones / 2}`;
+}
+
+export const BEND_OPTIONS = [1, 2, 3];
+
+export const LINK_OPTIONS: { value: RiffLink; label: string; title: string }[] = [
+  { value: 'hammer', label: 'h', title: 'Hammer-on (from the previous note on this string)' },
+  { value: 'pull', label: 'p', title: 'Pull-off (from the previous note on this string)' },
+  { value: 'slide', label: '/', title: 'Slide (from the previous note on this string)' },
+  { value: 'tap', label: 't', title: 'Tap (fretting-hand tap from the previous note)' },
+];
+
+/** Lowest / highest fretted note, for choosing which part of the neck to show. */
+export function fretRange(riff: Riff): { min: number; max: number } | null {
+  const frets = riff.notes.filter((n) => !n.dead).map((n) => n.fret);
+  if (!frets.length) return null;
+  return { min: Math.min(...frets), max: Math.max(...frets) };
+}
+
+// ───────── What it sounds like ─────────
+
+/** Extra semitones a natural harmonic sounds above the open string. */
+function harmonicOffset(fret: number): number {
+  if (fret === 12 || fret === 24) return 12;
+  if (fret === 7 || fret === 19) return 19;
+  if (fret === 5) return 24;
+  if (fret === 4 || fret === 9 || fret === 16) return 28;
+  return fret;
+}
+
+/** The pitch a note sounds at (before bends). */
+export function noteMidi(riff: Riff, note: RiffNote): number {
+  const open = riffStrings(riff.instrument)[note.string] ?? 40;
+  return open + (note.harmonic ? harmonicOffset(note.fret) : note.fret);
+}
+
+/** A note never rings longer than this by default (beats). */
+const MAX_AUTO_RING = 2;
+
+/** When a note stops, in beats from the riff start. */
+export function noteEnd(riff: Riff, note: RiffNote): number {
+  const start = num(note.beat);
+  const end = riffLength(riff);
+  if (note.dur) return Math.min(end, start + num(note.dur));
+  if (note.dead) return Math.min(end, start + 0.12);
+  let nextSame = end;
+  let nextAny = end;
+  for (const n of riff.notes) {
+    const b = num(n.beat);
+    if (b <= start + EPS) continue;
+    if (n.string === note.string) nextSame = Math.min(nextSame, b);
+    nextAny = Math.min(nextAny, b);
+  }
+  // A string rings until it's played again, but a lone note in a busy riff
+  // shouldn't smear over everything after it.
+  const ring = Math.min(nextSame, Math.max(nextAny, start + MAX_AUTO_RING), start + MAX_AUTO_RING * 2);
+  return Math.min(end, note.palmMute ? Math.min(ring, start + 0.35) : ring);
+}
+
+/** One sounding note of a riff, ready to schedule. Times are beats from the
+ *  riff's start. */
+export type RiffSound = {
+  noteId: string;
+  string: number;
+  fret: number;
+  midi: number;
+  start: number;
+  dur: number;
+  /** 0–1 loudness. */
+  level: number;
+  /** Start at this pitch and glide to `midi` (a slide into the note). */
+  slideFrom?: number;
+  /** Connected to the previous note: soft attack, no fresh pluck. */
+  legato?: boolean;
+  /** Bend up by semitones over the note; with `release`, back down again. */
+  bend?: number;
+  release?: boolean;
+  vibrato?: boolean;
+  dead?: boolean;
+  palmMute?: boolean;
+  harmonic?: boolean;
+};
+
+/** Every sound in the riff, in time order. `transpose` shifts pitch only. */
+export function riffSounds(riff: Riff, transpose = 0): RiffSound[] {
+  return sortNotes(riff.notes).map((note) => {
+    const midi = noteMidi(riff, note) + transpose;
+    const start = num(note.beat);
+    const prev = note.link ? previousOnString(riff, note) : undefined;
+    const s: RiffSound = {
+      noteId: note.id,
+      string: note.string,
+      fret: note.fret,
+      midi,
+      start,
+      dur: Math.max(0.05, noteEnd(riff, note) - start),
+      level: note.ghost ? 0.4 : note.link ? 0.8 : 1,
+    };
+    if (note.link && note.link !== 'tap') s.legato = true;
+    if (note.link === 'slide' && prev && !prev.dead) s.slideFrom = noteMidi(riff, prev) + transpose;
+    if (note.bend) s.bend = note.bend;
+    if (note.release) s.release = true;
+    if (note.vibrato) s.vibrato = true;
+    if (note.dead) s.dead = true;
+    if (note.palmMute) s.palmMute = true;
+    if (note.harmonic) s.harmonic = true;
+    return s;
+  });
+}
+
+/** Notes sounding at beat `b` (for lighting the fretboard / tab). A sound is
+ *  "lit" from its onset until shortly before it ends, so repeats blink. */
+export function soundingAt(sounds: RiffSound[], b: number): RiffSound[] {
+  return sounds.filter((s) => b >= s.start - EPS && b < s.start + Math.max(0.1, s.dur - 0.08));
+}
+
+// ───────── Practice timing ─────────
+
+export const DEFAULT_RIFF_PRACTICE: RiffPracticeSettings = {
+  countInBars: 1,
+  loop: true,
+  click: true,
+  sound: true,
+  speed: 100,
+};
+
+export type RiffPracticePlan = {
+  /** Count-in, in beats. */
+  countIn: number;
+  /** One pass of the riff, in beats. */
+  length: number;
+  loop: boolean;
+};
+
+export function practicePlan(riff: Riff, countInBars: number, loop: boolean): RiffPracticePlan {
+  return {
+    countIn: Math.max(0, Math.round(countInBars)) * num(barLength(riff.timeSignature)),
+    length: riffLength(riff),
+    loop,
+  };
+}
+
+/** Where a transport position falls: in the count-in, inside the riff (beat +
+ *  pass number), or done. */
+export function practiceStateAt(
+  plan: RiffPracticePlan,
+  pos: number,
+): { phase: 'countIn'; countdown: number } | { phase: 'play'; beat: number; pass: number } | { phase: 'done' } {
+  if (pos < plan.countIn) {
+    return { phase: 'countIn', countdown: Math.ceil(plan.countIn - pos - EPS) };
+  }
+  const t = pos - plan.countIn;
+  if (plan.length <= 0) return { phase: 'done' };
+  const pass = Math.floor(t / plan.length);
+  if (!plan.loop && pass >= 1) return { phase: 'done' };
+  return { phase: 'play', beat: t - pass * plan.length, pass };
+}

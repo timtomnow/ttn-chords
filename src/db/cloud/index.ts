@@ -19,6 +19,14 @@ export {
   updateSetlist,
   deleteSetlist,
 } from './setlists';
+export {
+  useRiffs,
+  useRiff,
+  createRiff,
+  updateRiff,
+  deleteRiff,
+  saveRiffToLibrary,
+} from './riffs';
 export { useIsOwnedSong, useSharedSongs, useAllSharedSongs, useIsSharedSong, copySongToMine, type CatalogEntry } from './songs';
 export {
   useGroups,

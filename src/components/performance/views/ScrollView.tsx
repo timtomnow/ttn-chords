@@ -9,6 +9,8 @@ import { ChordLine } from '@/components/chords/ChordLine';
 import { RhythmChart } from '@/components/rhythm/RhythmChart';
 import { useRhythmPatternsByIds, useRhythmSymbolMap } from '@/db/repo';
 import { occurrenceLabel } from '@/lib/song';
+import { RiffMarker, partRiffs, placementLabel } from '@/components/riffs/songPlayback';
+import { DEFAULT_TS, beatsToNumber, quarterBeatsPerBar } from '@/lib/timeline';
 import { registerView } from '@/lib/performance/registry';
 import type { PerformanceViewProps } from '@/lib/performance/types';
 import type { ArrangementSlot } from '@/lib/song';
@@ -110,6 +112,26 @@ export function ScrollFrame({
           const pattern = section.rhythmPatternId
             ? patterns?.get(section.rhythmPatternId)
             : undefined;
+          const riffs = partRiffs(song, section.riffs);
+          const barBeats = quarterBeatsPerBar(section.timeSignature ?? song.timeSignature ?? DEFAULT_TS);
+          // Each riff is marked above the line it comes in on: the last line
+          // whose first timed chord is at or before the riff's beat.
+          const lineOf = (beat: number) => {
+            let at = 0;
+            section.lines.forEach((l, i) => {
+              const first = l.events.find((e) => e.beat);
+              if (first?.beat && beatsToNumber(first.beat) <= beat + 1e-6) at = i;
+            });
+            return at;
+          };
+          const marker = (r: (typeof riffs)[number]) => (
+            <RiffMarker
+              key={r.placement.id}
+              riff={r.riff}
+              where={placementLabel(r.placement.beat, barBeats)}
+              preferFlats={preferFlats}
+            />
+          );
           return (
             <section key={slot.key}>
               <h3 className="mb-2 flex flex-wrap items-baseline gap-2 text-[0.7em] font-semibold uppercase tracking-wide text-accent">
@@ -130,18 +152,30 @@ export function ScrollFrame({
                 </div>
               )}
               <div className="space-y-2">
-                {renderLines
-                  ? renderLines(slot, transpose + slot.transpose)
-                  : section.lines.map((line) => (
-                      <ChordLine
-                        key={line.id}
-                        line={line}
-                        transpose={transpose + slot.transpose}
-                        preferFlats={preferFlats}
-                        onChordClick={onChordClick}
-                        className={SCROLL_LINE_SIZE}
-                      />
+                {renderLines ? (
+                  <>
+                    {riffs.map(marker)}
+                    {renderLines(slot, transpose + slot.transpose)}
+                  </>
+                ) : (
+                  <>
+                    {!section.lines.length && riffs.map(marker)}
+                    {section.lines.map((line, li) => (
+                      <div key={line.id}>
+                        {riffs
+                          .filter((r) => lineOf(beatsToNumber(r.placement.beat)) === li)
+                          .map(marker)}
+                        <ChordLine
+                          line={line}
+                          transpose={transpose + slot.transpose}
+                          preferFlats={preferFlats}
+                          onChordClick={onChordClick}
+                          className={SCROLL_LINE_SIZE}
+                        />
+                      </div>
                     ))}
+                  </>
+                )}
               </div>
             </section>
           );

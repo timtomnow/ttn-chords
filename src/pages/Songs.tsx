@@ -5,6 +5,7 @@ import { SongEditor } from './songs/SongEditor';
 import { Perform } from './songs/Perform';
 import { TagBeats } from './songs/TagBeats';
 import { TagGrid } from './songs/TagGrid';
+import { SongRiffEdit } from './songs/SongRiffEdit';
 
 export function Songs() {
   return (
@@ -15,6 +16,7 @@ export function Songs() {
       <Route path=":id/perform" element={<Perform />} />
       <Route path=":id/tag" element={<TagBeats />} />
       <Route path=":id/tag-grid" element={<TagGrid />} />
+      <Route path=":id/riffs/:riffId" element={<SongRiffEdit />} />
     </Routes>
   );
 }

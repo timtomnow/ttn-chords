@@ -2,7 +2,7 @@
 // plays along on the shared fretboard (see FretboardSetup / Fretboard).
 
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Ear, ListMusic, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ear, Guitar, ListMusic, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 const DRILLS = [
@@ -23,6 +23,12 @@ const DRILLS = [
     icon: ListMusic,
     title: 'Chord progressions',
     desc: 'An ear-training quiz: hear a progression and name its chords, like I V vi IV.',
+  },
+  {
+    to: 'riffs',
+    icon: Guitar,
+    title: 'Riffs',
+    desc: 'Write short tabs — hammer-ons, slides, bends and all — then practise them as tab and on the fretboard.',
   },
 ];
 

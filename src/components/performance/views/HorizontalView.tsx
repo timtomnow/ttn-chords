@@ -31,6 +31,14 @@ import { occurrenceLabel } from '@/lib/song';
 import { buildChordCues, chordHits, type PlayMap } from '@/lib/chordCues';
 import { DEFAULT_CHORD_SOUNDS } from '@/lib/chordAudio';
 import { useChordAudio } from '@/components/tools/useChordAudio';
+import { buildRiffCues } from '@/lib/riffCues';
+import {
+  RiffNowStrip,
+  riffNowAt,
+  sameRiffNow,
+  useRiffAudio,
+  type RiffNow,
+} from '@/components/riffs/songPlayback';
 import {
   addChordEvent,
   addLyricAnchor,
@@ -169,6 +177,15 @@ function HorizontalView({
     [timeline, transpose, preferFlats],
   );
 
+  // ── Riffs: their notes play on the same clock (unless switched off), and the
+  // one playing now shows as tab under the road.
+  const playRiffs = settings?.playRiffs !== false;
+  const riffCues = useMemo(() => buildRiffCues(timeline, transpose), [timeline, transpose]);
+  const riffAudio = useRiffAudio(riffCues, playRiffs);
+  const [riffNow, setRiffNow] = useState<RiffNow | null>(null);
+  // A riff tapped on the road while stopped, previewed in the strip.
+  const [peekRiff, setPeekRiff] = useState<string | null>(null);
+
   const refBarBeats = quarterBeatsPerBar(song.timeSignature ?? defaults.timeSignature);
   // Count-in is authored in whole bars; the transport clock runs in beats, so
   // convert. Whole bars guarantee the downbeat accent lands on beat 1.
@@ -257,6 +274,7 @@ function HorizontalView({
       if (playing && !playingRef.current) {
         endedRef.current = false;
         chordCursorRef.current = -1;
+        riffAudio.stop();
         // Snap the start back to the top of the bar it sits in (always backwards)
         // so the metronome's downbeat accent lands on beat 1 — never mid-bar.
         let barStart = 0;
@@ -272,6 +290,7 @@ function HorizontalView({
       }
       if (!playing && playingRef.current) {
         chordEngine.stopAll();
+        riffAudio.stop();
         // Pausing leaves the play head where it stopped — but stopping *during*
         // the count-in never moves the start point: you hadn't got there yet.
         if (!countingRef.current) {
@@ -339,7 +358,27 @@ function HorizontalView({
           }
           chordCursorRef.current = until;
         }
+
+        // Riff notes, on the same song-beat → playback map.
+        if (playRiffs && riffCues.length) {
+          riffAudio.schedule(
+            t,
+            {
+              countIn,
+              from: originRef.current,
+              totalBeats: timeline.totalBeats,
+              loop:
+                looping && loopSpan
+                  ? { startBeat: loopSpan.startBeat, lengthBeats: loopSpan.lengthBeats }
+                  : undefined,
+            },
+            pos,
+          );
+        }
       }
+
+      const rn = playing && riffCues.length ? riffNowAt(riffCues, beat, refBarBeats) : null;
+      setRiffNow((prev) => (sameRiffNow(prev, rn) ? prev : rn));
 
       currentBeatRef.current = beat;
       countingRef.current = counting >= 0;
@@ -373,6 +412,10 @@ function HorizontalView({
     chordCfg.enabled,
     chordCfg.mode,
     chordEngine,
+    playRiffs,
+    riffCues,
+    riffAudio,
+    refBarBeats,
   ]);
 
   // Never leave a chord ringing behind the view.
@@ -893,6 +936,28 @@ function HorizontalView({
               </div>
             )}
 
+            {/* Riffs: a slim bar over the beats each one spans. Tap to see it. */}
+            {pxPerBeat > 0 &&
+              timeline.riffs.map((r) => (
+                <button
+                  key={r.key}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPeekRiff((v) => (v === r.key ? null : r.key));
+                  }}
+                  className={[
+                    'absolute z-[4] flex h-5 items-center gap-1 overflow-hidden whitespace-nowrap rounded-md border-l-2 border-accent px-1.5 text-[11px] font-semibold text-accent',
+                    riffNow?.cue.riff.key === r.key && riffNow.step >= 0 ? 'bg-accent/30' : 'bg-accent/10 hover:bg-accent/20',
+                  ].join(' ')}
+                  style={{ left: xOf(r.absBeat), width: Math.max(24, r.lengthBeats * pxPerBeat - 2), top: '22%' }}
+                  title={`Riff: ${r.riff.name}`}
+                >
+                  <span className="text-sm leading-none">✱</span>
+                  {r.riff.name}
+                </button>
+              ))}
+
             {/* Chords + lyrics */}
             {pxPerBeat > 0 &&
               timeline.items.map((item) => {
@@ -1045,6 +1110,20 @@ function HorizontalView({
           </div>
         )}
       </div>
+
+      {/* The riff playing now (or coming up), as tab — or one tapped on the road. */}
+      {(() => {
+        const peek =
+          !playing && peekRiff ? riffCues.find((c) => c.riff.key === peekRiff) ?? null : null;
+        const shown: RiffNow | null = riffNow ?? (peek ? { cue: peek, step: -1, lit: [], inBeats: 0 } : null);
+        return shown ? (
+          <RiffNowStrip
+            now={shown}
+            transpose={transpose + shown.cue.riff.transpose}
+            preferFlats={preferFlats}
+          />
+        ) : null;
+      })()}
     </div>
   );
 }

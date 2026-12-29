@@ -20,6 +20,14 @@ import { ChevronDown, ChevronUp, Repeat, Rows3, Settings2 } from 'lucide-react';
 import { saveSettings, useChordSounds, useSettings } from '@/db/repo';
 import { ClickableChord, type ChordClick } from '@/components/chords/ChordLine';
 import { useChordAudio } from '@/components/tools/useChordAudio';
+import { buildRiffCues } from '@/lib/riffCues';
+import {
+  RiffNowStrip,
+  riffNowAt,
+  sameRiffNow,
+  useRiffAudio,
+  type RiffNow,
+} from '@/components/riffs/songPlayback';
 import { DEFAULT_CHORD_SOUNDS } from '@/lib/chordAudio';
 import { buildChordCues, chordHits, type PlayMap } from '@/lib/chordCues';
 import { transposeChordSymbol } from '@/lib/music';
@@ -207,6 +215,14 @@ function PrompterView({
   );
   useEffect(() => () => chordEngine.stopAll(), [chordEngine]);
 
+  // ── Riffs: notes on the same clock (unless switched off) + a tab strip under
+  // the rows. The strip is always there for a song with riffs (showing the next
+  // one when none is playing) so the rows above never jump when one starts.
+  const playRiffs = settings?.playRiffs !== false;
+  const riffCues = useMemo(() => buildRiffCues(timeline, transpose), [timeline, transpose]);
+  const riffAudio = useRiffAudio(riffCues, playRiffs);
+  const [riffNow, setRiffNow] = useState<RiffNow | null>(null);
+
   // Measure the stage and the monospace character width.
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -269,6 +285,7 @@ function PrompterView({
       if (isPlaying && !playingRef.current) {
         endedRef.current = false;
         chordCursorRef.current = -1;
+        riffAudio.stop();
         const from = looping && loop ? loop.first : clamp(startRow, 0, lastRow);
         firstRowRef.current = from;
         // Start from the top of the bar the row begins in, so the downbeat
@@ -284,6 +301,7 @@ function PrompterView({
       }
       if (!isPlaying && playingRef.current) {
         chordEngine.stopAll();
+        riffAudio.stop();
         if (!countingRef.current) {
           const next = endedRef.current ? 0 : currentRowRef.current;
           floatRef.current = endedRef.current ? floatRef.current : next;
@@ -364,6 +382,27 @@ function PrompterView({
           chordCursorRef.current = until;
         }
 
+        if (riffCues.length) {
+          if (playRiffs) {
+            riffAudio.schedule(
+              t,
+              {
+                countIn,
+                from: originRef.current,
+                totalBeats: timeline.totalBeats,
+                loop:
+                  looping && loop
+                    ? { startBeat: loop.span.startBeat, lengthBeats: loop.span.lengthBeats }
+                    : undefined,
+              },
+              pos,
+            );
+          }
+          const songBeat = beat === -Infinity ? originRef.current - (countIn - pos) : beat;
+          const rn = riffNowAt(riffCues, songBeat, Infinity);
+          setRiffNow((prev) => (sameRiffNow(prev, rn) ? prev : rn));
+        }
+
         countingRef.current = counting >= 0;
         setCountIdx((prev) => (prev === counting ? prev : counting));
         currentRowRef.current = rowIdx;
@@ -397,7 +436,7 @@ function PrompterView({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [rows, lastRow, startRow, looping, loop, countIn, timeline, cues, chordCfg.enabled, chordCfg.mode, chordEngine]);
+  }, [rows, lastRow, startRow, looping, loop, countIn, timeline, cues, chordCfg.enabled, chordCfg.mode, chordEngine, riffCues, riffAudio, playRiffs]);
 
   // ── Stopped navigation: buttons, keys, wheel, swipe ──
   const step = (d: number) => {
@@ -497,6 +536,20 @@ function PrompterView({
   const beatsPerBarLabel = Math.max(1, Math.round(refBarBeats));
   const countBeat = countIdx >= 0 ? (countIdx % beatsPerBarLabel) + 1 : 0;
   const countBar = countIdx >= 0 ? Math.floor(countIdx / beatsPerBarLabel) + 1 : 0;
+
+  /** Riffs that come in during a row (its own beats, this pass). */
+  const rowRiffs = (row: { start: number; end: number }) =>
+    timeline.riffs.filter((r) => r.absBeat >= row.start - 1e-6 && r.absBeat < row.end - 1e-6);
+
+  // Stopped: preview the riff at / after the start row. Playing: the live one.
+  const stripNow: RiffNow | null = playing
+    ? riffNow
+    : (() => {
+        if (!riffCues.length) return null;
+        const at = riffNowAt(riffCues, rows[clamp(startRow, 0, Math.max(0, lastRow))]?.start ?? 0, Infinity);
+        const cue = at?.cue ?? riffCues[0];
+        return { cue, step: -1, lit: [], inBeats: 0 };
+      })();
 
   return (
     <div className="flex h-full flex-col bg-ink-50 dark:bg-ink-950">
@@ -731,12 +784,17 @@ function PrompterView({
                 }}
               >
                 <div className="relative">
-                  {row.label && (
+                  {(row.label || rowRiffs(row).length > 0) && (
                     <div
                       className="absolute inset-x-0 bottom-full whitespace-nowrap text-center font-semibold uppercase tracking-wide text-accent"
                       style={{ fontSize: geo.f * 0.4, lineHeight: 1.6 }}
                     >
                       {row.label}
+                      {rowRiffs(row).map((r) => (
+                        <span key={r.key} className="ml-2 normal-case tracking-normal" title="A riff comes in on this line">
+                          ✱ {r.riff.name}
+                        </span>
+                      ))}
                     </div>
                   )}
                   <PrompterLine
@@ -749,6 +807,14 @@ function PrompterView({
             );
           })}
       </div>
+
+      {stripNow && (
+        <RiffNowStrip
+          now={stripNow}
+          transpose={transpose + stripNow.cue.riff.transpose}
+          preferFlats={preferFlats}
+        />
+      )}
     </div>
   );
 }

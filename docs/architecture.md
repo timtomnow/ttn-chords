@@ -34,7 +34,7 @@ configuring the backend see [operations.md](operations.md).
 | Routing        | react-router-dom v6                      | `BASE_URL` basename for GitHub Pages. |
 | Backend/auth   | **Supabase** (`@supabase/supabase-js`)  | Single source of truth — Postgres + Row-Level Security + Auth + Edge Functions. Browser uses the ANON key only; privileged writes run in Edge Functions with the service-role key (Edge-secret-only). **One project (`ttn-chords`)** for both local dev and the deployed build. See [supabase-schema.md](supabase-schema.md). |
 | Payments       | **Square** (hosted checkout)            | Dynamic per-user checkout links minted by the `create-checkout` Edge Function; `square-webhook` grants the entitlement. CAD. See [operations.md](operations.md). |
-| Persistence    | Dexie (IndexedDB)                        | Holds device-only data (rhythms, reports, instruments, chord sounds, settings) and, in **guest mode**, the guest's songs + setlists. Signed-in users' songs/setlists go to the cloud; no two-way sync. |
+| Persistence    | Dexie (IndexedDB)                        | Holds device-only data (rhythms, reports, instruments, chord sounds, settings) and, in **guest mode**, the guest's songs + setlists + riff library. Signed-in users' songs/setlists go to the cloud; no two-way sync. |
 | Guest mode     | `src/lib/guest.ts` flag (localStorage)   | "Continue as guest" on the sign-in screen: no account, songs/setlists in the local Dexie tables. `src/db/cloud/songs.ts` / `setlists.ts` branch on `getOwner()` (a session always wins). Creating an account + Settings → "Import my local data" copies them up. Guests get no song notes, store, inbox or admin features. |
 | Reorder/DnD    | @dnd-kit                                 | Sections, setlist entries, report blocks, arrangements. |
 | PWA            | vite-plugin-pwa                          | Installable; update prompt (see CLAUDE.md). |
@@ -152,6 +152,35 @@ chosen groups (Everyone by default) — an approved *update* of the same song
 replaces its shared copy — **Request changes** (signed-in submissions only)
 comments and sends it back, **Decline** ends it. The submitter's own copy then
 carries the **Shared** badge and the shared copy is hidden from their list.
+
+### Riffs (tabs)
+A **riff** is a short tab for guitar, ukulele (high/low G), baritone or bass
+(`Riff` in `types.ts`; pure logic in `lib/riff.ts`, tested). It is `bars[]`
+(each with its own grid: quarters, 8ths, triplets, 16ths, 16th triplets) plus
+`notes[]`. A note is a string (physical index, thickest first, the Fretboard
+tool's order) + fret + an exact `Beats` onset from the riff start, with optional
+`dur` and techniques: `link` from the previous note on that string (hammer-on,
+pull-off, slide, tap), `bend` (semitones) + `release`, `vibrato`, `harmonic`,
+`ghost`, `dead` (x), `palmMute`. Several notes on one beat make a double-stop /
+chord. Changing a bar's grid snaps that bar's notes to the new steps.
+- **Library:** Drills & Skills → Riffs is the user's personal riff library — the
+  cloud `riffs` table (migration 0009), or the Dexie `riffs` table (v5) for
+  guests. It's where riffs are written (`components/riffs/RiffEditor`) and
+  practised (tab + fretboard lit at the exact string/fret, metronome clock,
+  count-in, loop, speed %).
+- **In songs:** a song carries **copies** in `Song.riffs` (never references to
+  library rows, so a shared song brings its riffs to everyone who can read it —
+  same reason shared songs are owner-less copies). A part places one with
+  `Section.riffs: { riffId, beat }[]`, so it plays every time the part plays
+  (per difficulty variant, since sections are). `lib/timeline.ts` lays them on
+  the absolute timeline (`Timeline.riffs`) and stretches a part's length to
+  cover a riff that runs past its last chord. Playback (Highway + Prompter)
+  schedules riff notes on the transport's AudioContext via `lib/riffCues.ts`
+  (same `PlayMap` as chord sounds) unless `AppSettings.playRiffs === false`; the
+  reading views mark where a riff comes in with **✱** and show it as tab.
+- Sound comes from the Fretboard synth (`lib/fretboardAudio.ts`), extended with
+  a `NoteTone` (legato attack, slide glide, bend/release ramps, vibrato LFO,
+  dead/palm-muted damping, harmonic timbre).
 
 ### Bundled vs. user data
 - Common chord charts and default instruments ship as **static data** in

@@ -37,6 +37,7 @@ import { ChordPalette } from '@/components/inputs/ChordPalette';
 import { SpacingPanel } from '@/components/inputs/SpacingPanel';
 import { ChordLineEditor } from '@/components/chords/ChordLineEditor';
 import { ArrangementEditor } from '@/components/songs/ArrangementEditor';
+import { PartRiffs, SongRiffsCard } from '@/components/songs/SongRiffs';
 import { RhythmPatternEditor } from '@/components/rhythm/RhythmPatternEditor';
 import { deleteSong, saveSettings, updateSong, useRhythmPatterns, useSettings, useSong } from '@/db/repo';
 import { newId } from '@/lib/id';
@@ -62,11 +63,14 @@ import { clearAllBeats, spaceSections } from '@/lib/spacing';
 import type { SpacingMode, SpacingOptions } from '@/lib/spacing';
 import { diatonicChords, parseChordSymbol, preferFlatsForKey } from '@/lib/music';
 import { pruneArrangement } from '@/lib/song';
+import { newRiff } from '@/lib/riff';
 import { DEFAULT_TS, quarterBeatsPerBar } from '@/lib/timeline';
 import type {
   ArrangementEntry,
   ChordPattern,
   Line,
+  Riff,
+  RiffPlacement,
   Section,
   SectionKind,
   Song,
@@ -92,6 +96,8 @@ type EditSection = {
   grid: string;
   repeat?: number;
   rhythmPatternId?: string;
+  /** Riffs placed in this part — carried through untouched by the text editing. */
+  riffs?: RiffPlacement[];
 };
 
 function toEdit(sections: Section[]): EditSection[] {
@@ -109,6 +115,7 @@ function toEdit(sections: Section[]): EditSection[] {
       grid,
       repeat: s.repeat,
       rhythmPatternId: s.rhythmPatternId,
+      riffs: s.riffs,
     };
   });
 }
@@ -122,6 +129,7 @@ function fromEdit(sections: EditSection[], ts: TimeSignature): Section[] {
       lines: parseLines(s.body),
       repeat: s.repeat,
       rhythmPatternId: s.rhythmPatternId,
+      riffs: s.riffs?.length ? s.riffs : undefined,
     };
     // Grid mode compiles the bar grid into the section's chords (beat-timed, no
     // lyric anchors) and keeps the lyric lines beneath them.
@@ -187,6 +195,7 @@ function Editor({ song }: { song: Song }) {
   );
   const [defaultDiffId, setDefaultDiffId] = useState(activeDiffId);
   const [patterns, setPatterns] = useState<ChordPattern[]>(() => song.chordPatterns ?? []);
+  const [riffs, setRiffs] = useState<Riff[]>(() => song.riffs ?? []);
   const [preview, setPreview] = useState(true);
   const [saved, setSaved] = useState(true);
   // A part just created by a split: its textarea takes focus once it mounts.
@@ -226,7 +235,7 @@ function Editor({ song }: { song: Song }) {
     return () => clearTimeout(handle);
     // `ts` is derived from `timeSig` + settings, both of which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, artist, key, capo, tempo, timeSig, tags, diffs, defaultDiffId, patterns, song.id, ts.beats, ts.unit]);
+  }, [title, artist, key, capo, tempo, timeSig, tags, diffs, defaultDiffId, patterns, riffs, song.id, ts.beats, ts.unit]);
 
   /** Everything the editor owns, as a song patch. */
   function buildPatch(): Partial<Song> {
@@ -254,7 +263,38 @@ function Editor({ song }: { song: Song }) {
         ? defaultDiffId
         : diffs[0]?.id,
       chordPatterns: kept.length ? kept : undefined,
+      riffs: riffs.length ? riffs : undefined,
     };
+  }
+
+  // ── Riffs ──
+  /** Replace the song's riffs; any part placement of a removed riff goes too. */
+  function changeRiffs(next: Riff[]) {
+    const ids = new Set(next.map((r) => r.id));
+    if (riffs.some((r) => !ids.has(r.id))) {
+      setDiffs((prev) =>
+        prev.map((d) => ({
+          ...d,
+          sections: d.sections.map((s) => {
+            const kept = s.riffs?.filter((p) => ids.has(p.riffId));
+            return kept?.length === s.riffs?.length ? s : { ...s, riffs: kept?.length ? kept : undefined };
+          }),
+        })),
+      );
+    }
+    setRiffs(next);
+  }
+  /** Write a brand-new riff for this song and open it in the riff editor. */
+  async function createSongRiff() {
+    const riff = newRiff(newId(), {
+      name: `Riff ${riffs.length + 1}`,
+      tempo: tempo === '' ? undefined : Number(tempo) || undefined,
+      timeSignature: ts,
+    });
+    const next = [...riffs, riff];
+    setRiffs(next);
+    await updateSong(song.id, { ...buildPatch(), riffs: next });
+    navigate(`/songs/${song.id}/riffs/${riff.id}`);
   }
 
   /**
@@ -610,6 +650,20 @@ function Editor({ song }: { song: Song }) {
         </p>
       </section>
 
+      {/* Riffs — tabs that parts can drop in */}
+      <section className="card mb-6 space-y-2 p-4">
+        <div className="flex items-center justify-between">
+          <span className="label">Riffs</span>
+          <span className="text-xs text-ink-400">Tabs for guitar, ukulele or bass</span>
+        </div>
+        <SongRiffsCard
+          riffs={riffs}
+          onChange={changeRiffs}
+          onEdit={(id) => void saveAndGo(`/songs/${song.id}/riffs/${id}`)}
+          onCreate={() => void createSongRiff()}
+        />
+      </section>
+
       {/* Arrangement — performance order over the parts below */}
       <section className="card mb-6 space-y-3 p-4">
         <div className="flex items-center justify-between">
@@ -669,6 +723,8 @@ function Editor({ song }: { song: Song }) {
                 onRemove={() => removeSection(s.id)}
                 onSplit={(atChar) => splitSection(s.id, atChar)}
                 progressions={patterns.filter((p) => p.grid.trim())}
+                songRiffs={riffs}
+                barBeats={barBeats}
                 autoFocus={s.id === focusId}
                 onFocused={() => setFocusId(null)}
               />
@@ -711,6 +767,8 @@ function SortableSection({
   onRemove,
   onSplit,
   progressions,
+  songRiffs,
+  barBeats,
   autoFocus,
   onFocused,
 }: {
@@ -725,6 +783,8 @@ function SortableSection({
   onRemove: () => void;
   onSplit: (atChar: number) => void;
   progressions: ChordPattern[];
+  songRiffs: Riff[];
+  barBeats: number;
   autoFocus: boolean;
   onFocused: () => void;
 }) {
@@ -954,6 +1014,15 @@ function SortableSection({
           }
         />
       </div>
+
+      {(songRiffs.length > 0 || !!section.riffs?.length) && (
+        <PartRiffs
+          placements={section.riffs ?? []}
+          riffs={songRiffs}
+          barBeats={barBeats}
+          onChange={(riffs) => onChange({ riffs })}
+        />
+      )}
 
       {grid && progressions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-200 px-3 py-2 text-xs dark:border-ink-800">

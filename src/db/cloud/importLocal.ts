@@ -16,6 +16,8 @@ import type { SongBundle } from '@/lib/library/types';
 import type { Song } from '@/types';
 import { songsList, upsertSong } from './songs';
 import { setlistsList, upsertSetlist } from './setlists';
+import { riffsList, upsertRiff } from './riffs';
+import { normalizeRiff } from '@/lib/riff';
 
 const now = () => Date.now();
 
@@ -29,6 +31,7 @@ export type BundleImportSummary = {
 export type LocalImportSummary = {
   songs: number;
   setlists: number;
+  riffs: number;
   skipped: number;
 };
 
@@ -99,9 +102,10 @@ export async function importBundle(
 }
 
 export async function importLocalData(): Promise<LocalImportSummary> {
-  const [localSongs, localSetlists] = await Promise.all([
+  const [localSongs, localSetlists, localRiffs] = await Promise.all([
     db.songs.toArray(),
     db.setlists.toArray(),
+    db.riffs.toArray(),
   ]);
 
   const existingSongs = await ensureSongs();
@@ -134,7 +138,20 @@ export async function importLocalData(): Promise<LocalImportSummary> {
     setlists += 1;
   }
 
+  if (!riffsList.getSnapshot()) await riffsList.refresh();
+  const existingRiffIds = new Set((riffsList.getSnapshot() ?? []).map((r) => r.id));
+  let riffs = 0;
+  for (const r of localRiffs) {
+    if (existingRiffIds.has(r.id)) {
+      skipped += 1;
+      continue;
+    }
+    await upsertRiff({ ...normalizeRiff(r), updatedAt: now() });
+    riffs += 1;
+  }
+
   await songsList.refresh();
   await setlistsList.refresh();
-  return { songs, setlists, skipped };
+  await riffsList.refresh();
+  return { songs, setlists, riffs, skipped };
 }

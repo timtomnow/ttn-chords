@@ -94,7 +94,11 @@ src/
     ui/            PageHeader, EmptyState (more per phase)
     chords/        chord-chart renderers (Phase 4) + ChordLineEditor
                    (tap-to-place chords over a lyric line)
-    songs/         ArrangementEditor (performance order over the part pool)
+    songs/         ArrangementEditor (performance order over the part pool),
+                   SongRiffs (song riffs card + per-part riff placements)
+    riffs/         TabView (SVG tab), RiffEditor, RiffFretboard, useRiffPlayer
+                   (practice/preview playback), songPlayback (riff audio, ✱
+                   markers + live tab strip for the reading views)
     inputs/        shared inputs (TagInput, TempoInput — click-to-type BPM,
                    ChordPalette — key-aware one-tap chords, SpacingPanel)
   db/
@@ -145,6 +149,11 @@ src/
     fretboardVoicing.ts playable major/minor chord shapes per fretboard
                    instrument (library open shapes → standard barres; bass
                    triads) (tested)
+    riff.ts        Riffs (tabs): step grid per bar, exact-beat note edits,
+                   techniques (h/p/slide/tap, bend, vibrato, harmonic, ghost,
+                   dead, P.M.), sounds to schedule, practice timing (tested)
+    riffCues.ts    song playback of riffs placed in parts: riff notes on the
+                   transport clock (same PlayMap as chord sounds) (tested)
     chordpro.ts    ChordPro parse/serialize (Phase 2)
     help.ts        in-app Help loader (inlines content/help/*.md, ToC, slugs)
   content/help/    user-facing how-to guides (Markdown + frontmatter; ttn-docs)
@@ -183,6 +192,11 @@ Full detail in `src/types.ts` and docs/architecture.md §3.
 - **Starter library** — static `SongBundle`s in `src/lib/library/`; opt-in sync
   imports them as real `songs` rows (admin-independent). See docs/architecture.md §3.
 - **RhythmPattern** — reusable strum grid, attachable to sections.
+- **Riff** — a short tab (bars × per-bar grid, notes = string/fret/exact beat +
+  techniques). Library riffs live in the cloud `riffs` table (Dexie `riffs` for
+  guests); songs hold **copies** in `Song.riffs`, placed in parts via
+  `Section.riffs` (`{ riffId, beat }`). The song editor's `EditSection` must
+  carry `riffs` through or autosave drops placements. See docs/architecture.md §3.
 - **Instrument** / **ChordDefinition** — these tables hold **user-defined**
   entries only; the common chords + default instruments ship as static data in
   `src/lib/chords/` (versioned in code, kept out of backups).

@@ -20,7 +20,8 @@
 //
 // Pure + unit-tested (timeline.test.ts). No React, no DB.
 
-import type { Beats, ChordEvent, Line, Section, Song, TimeSignature } from '@/types';
+import type { Beats, ChordEvent, Line, Riff, RiffPlacement, Section, Song, TimeSignature } from '@/types';
+import { riffLength } from '@/lib/riff';
 import { sectionsOf, slotsOf } from '@/lib/song';
 
 export const DEFAULT_TS: TimeSignature = { beats: 4, unit: 4 };
@@ -104,8 +105,27 @@ export type SectionSpan = {
   timeSignature: TimeSignature;
 };
 
+/** A riff placed on the absolute timeline (one per placement per pass). */
+export type TimelineRiff = {
+  /** Unique per placement on the timeline — the React key. */
+  key: string;
+  placement: RiffPlacement;
+  riff: Riff;
+  sectionIndex: number;
+  slotIndex: number;
+  repetition: number;
+  /** Semitones this occurrence is transposed by (arrangement entry). */
+  transpose: number;
+  /** Absolute onset, quarter-note beats from song start. */
+  absBeat: number;
+  /** The riff's length in beats. */
+  lengthBeats: number;
+};
+
 export type Timeline = {
   items: TimelineItem[];
+  /** Riffs placed in parts (`Section.riffs`), in time order. */
+  riffs: TimelineRiff[];
   bars: TimelineBar[];
   sections: SectionSpan[];
   totalBeats: number;
@@ -127,12 +147,19 @@ function effectiveTempo(section: Section, song: Song, defaults: TimelineDefaults
  * events we can't know its length, so fall back to one bar per lyric line so
  * the timeline still advances (a partially-tagged-song edge case).
  */
-function passLength(section: Section, barBeats: number): number {
+function passLength(section: Section, barBeats: number, riffs?: Map<string, Riff>): number {
   let max = -1;
   for (const line of section.lines) {
     for (const e of line.events) {
       if (e.beat) max = Math.max(max, beatsToNumber(e.beat));
     }
+  }
+  // A riff that runs past the last chord stretches the part to cover it (the
+  // last beat it occupies, so a riff ending on a bar line doesn't add a bar).
+  for (const p of section.riffs ?? []) {
+    const riff = riffs?.get(p.riffId);
+    if (!riff) continue;
+    max = Math.max(max, beatsToNumber(p.beat) + Math.max(0, riffLength(riff) - 2 * EPS));
   }
   if (max < 0) {
     const lyricLines = section.lines.filter((l) => l.lyric.trim().length > 0).length;
@@ -154,8 +181,10 @@ export function buildTimeline(
   difficultyId?: string,
 ): Timeline {
   const items: TimelineItem[] = [];
+  const riffs: TimelineRiff[] = [];
   const bars: TimelineBar[] = [];
   const sections: SectionSpan[] = [];
+  const riffMap = new Map((song.riffs ?? []).map((r) => [r.id, r]));
 
   let cursor = 0;
   let barNumber = 1;
@@ -165,7 +194,7 @@ export function buildTimeline(
     const ts = effectiveTs(section, song, defaults);
     const tempo = effectiveTempo(section, song, defaults);
     const barBeats = quarterBeatsPerBar(ts);
-    const passBeats = passLength(section, barBeats);
+    const passBeats = passLength(section, barBeats, riffMap);
     const repeats = slot.repeat;
     const startBeat = cursor;
 
@@ -175,6 +204,23 @@ export function buildTimeline(
       // Bar grid for this pass.
       for (let b = 0; b < passBeats - EPS; b += barBeats) {
         bars.push({ absBeat: passStart + b, beats: barBeats, number: barNumber++ });
+      }
+
+      // Riffs placed in this part, for this pass.
+      for (const placement of section.riffs ?? []) {
+        const riff = riffMap.get(placement.riffId);
+        if (!riff) continue;
+        riffs.push({
+          key: `${slot.key}:${placement.id}:${rep}`,
+          placement,
+          riff,
+          sectionIndex,
+          slotIndex,
+          repetition: rep,
+          transpose: slot.transpose,
+          absBeat: passStart + beatsToNumber(placement.beat),
+          lengthBeats: riffLength(riff),
+        });
       }
 
       // Timed chord events for this pass.
@@ -215,8 +261,9 @@ export function buildTimeline(
   });
 
   items.sort((a, b) => a.absBeat - b.absBeat);
+  riffs.sort((a, b) => a.absBeat - b.absBeat);
 
-  return { items, bars, sections, totalBeats: cursor };
+  return { items, riffs, bars, sections, totalBeats: cursor };
 }
 
 /**

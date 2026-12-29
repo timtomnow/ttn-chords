@@ -157,6 +157,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      riffs: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          content: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          user_id: string;
+          title: string;
+          content?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          title?: string;
+          content?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       song_notes: {
         Row: {
           id: string;

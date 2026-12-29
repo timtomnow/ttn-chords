@@ -39,6 +39,10 @@ export type FretboardProps = {
   /** MIDI notes to show as pressed (a drill playing them) — every position of
    *  that exact pitch lights up, since any of them is a right place to play it. */
   active?: ReadonlySet<number>;
+  /** Exact positions to show as pressed, `${string}:${fret}` (string index in
+   *  physical order) — a riff lights the one place it's played, not every
+   *  position of that pitch. */
+  activePositions?: ReadonlySet<string>;
   /** MIDI note to get ready for: blinks gently on every position of that pitch. */
   cue?: number | null;
   /** Exact-pitch marks (MIDI → mark) that override the scale colouring — the
@@ -50,7 +54,8 @@ export type FretboardProps = {
   shape?: (number | null)[] | null;
   /** Root pitch class of `shape` (its notes are coloured relative to this). */
   shapeRoot?: number | null;
-  onPress: (pointerId: number, midi: number) => void;
+  /** A press, with the exact string (physical index) and fret pressed. */
+  onPress: (pointerId: number, midi: number, string: number, fret: number) => void;
   onRelease: (pointerId: number) => void;
 };
 
@@ -67,12 +72,12 @@ export function Fretboard(props: FretboardProps) {
   const pointers = useRef(new Map<number, string>());
 
   const press = useCallback(
-    (e: PointerEvent<HTMLButtonElement>, key: string, midi: number) => {
+    (e: PointerEvent<HTMLButtonElement>, key: string, midi: number, si: number, fret: number) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       pointers.current.set(e.pointerId, key);
       setPressed((s) => new Set(s).add(key));
-      props.onPress(e.pointerId, midi);
+      props.onPress(e.pointerId, midi, si, fret);
     },
     [props],
   );
@@ -123,7 +128,8 @@ export function Fretboard(props: FretboardProps) {
     const isSelected = mark === 'selected';
     const markColor = mark && mark !== 'selected' ? MARK_COLORS[mark] : null;
     const key = `${si}:${fret}`;
-    const isPressed = pressed.has(key) || !!props.active?.has(midi);
+    const isPressed =
+      pressed.has(key) || !!props.active?.has(midi) || !!props.activePositions?.has(key);
     const isCue = props.cue === midi && !isPressed;
     const name = noteName(pc, props.preferFlats);
     const showName = props.showNames && (plain || lit || isSelected);
@@ -148,7 +154,7 @@ export function Fretboard(props: FretboardProps) {
         key={key}
         type="button"
         aria-label={`${name}, fret ${fret}`}
-        onPointerDown={(e) => press(e, key, midi)}
+        onPointerDown={(e) => press(e, key, midi, si, fret)}
         onPointerUp={release}
         onPointerCancel={release}
         onPointerLeave={release}
@@ -157,7 +163,7 @@ export function Fretboard(props: FretboardProps) {
           if (e.key !== 'Enter' && e.key !== ' ') return;
           e.preventDefault();
           if (e.repeat) return;
-          props.onPress(-1, midi);
+          props.onPress(-1, midi, si, fret);
           setTimeout(() => props.onRelease(-1), 250);
         }}
         className={[

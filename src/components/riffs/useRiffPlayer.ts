@@ -1,0 +1,171 @@
+// Plays a riff in time: the shared MetronomeEngine is the clock (and the click,
+// always on for the count-in), the riff's notes are queued slightly ahead on
+// the SAME AudioContext via FretboardSynth.playAt() so they land exactly on
+// the beat, and the view (current step, lit notes, countdown) is read off the
+// engine's position each animation frame — re-rendering only when it changes.
+// Used by the riff editor's preview and the Riffs practice page.
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMetronome } from '@/components/tools/useMetronome';
+import { FretboardSynth } from '@/lib/fretboardAudio';
+import { soundTone } from './songPlayback';
+import {
+  practicePlan,
+  practiceStateAt,
+  riffSounds,
+  riffSteps,
+  soundingAt,
+  stepIndexIn,
+  type RiffPracticePlan,
+  type RiffSound,
+} from '@/lib/riff';
+import type { MetronomeSound, Riff } from '@/types';
+
+export type RiffPlayerView = {
+  phase: 'countIn' | 'play';
+  countdown: number;
+  pass: number;
+  step: number;
+  /** Ids of the notes sounding now. */
+  lit: string[];
+  /** Exact positions sounding now, `${string}:${fret}`, for the fretboard. */
+  positions: string[];
+};
+
+const same = (a: RiffPlayerView | null, b: RiffPlayerView | null) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.phase === b.phase &&
+    a.countdown === b.countdown &&
+    a.pass === b.pass &&
+    a.step === b.step &&
+    a.lit.join() === b.lit.join());
+
+export type RiffPlayerOptions = {
+  riff: Riff;
+  /** Quarter-note BPM actually played (riff tempo × speed). */
+  tempo: number;
+  countInBars: number;
+  loop: boolean;
+  click: boolean;
+  sound: boolean;
+  clickSound?: MetronomeSound;
+  volume?: number;
+};
+
+export function useRiffPlayer(opts: RiffPlayerOptions) {
+  const { riff, tempo, countInBars, loop, click, sound } = opts;
+  const [view, setView] = useState<RiffPlayerView | null>(null);
+  const [inCountIn, setInCountIn] = useState(false);
+
+  const metro = useMetronome({
+    tempo,
+    beatsPerMeasure: riff.timeSignature.beats,
+    subdivision: 1,
+    soundEnabled: click || inCountIn,
+    sound: opts.clickSound ?? 'click',
+    accentDownbeat: true,
+    volume: opts.volume ?? 0.8,
+  });
+
+  // Frozen at start so edits mid-play can't shift notes under the playhead.
+  const planRef = useRef<{ plan: RiffPracticePlan; sounds: RiffSound[]; riff: Riff } | null>(null);
+  const tempoRef = useRef(tempo);
+  tempoRef.current = tempo;
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+
+  const { playing, getContext, getPosition, timeAtBeat, stop: stopMetro } = metro;
+
+  useEffect(() => {
+    const frozen = planRef.current;
+    const ctx = getContext();
+    if (!playing || !frozen || !ctx) return;
+    const { plan, sounds } = frozen;
+    const steps = riffSteps(frozen.riff);
+    const synth = new FretboardSynth(ctx);
+    let pass = 0;
+    let idx = 0;
+
+    const schedule = () => {
+      const horizon = ctx.currentTime + 0.2;
+      while (sounds.length) {
+        if (!plan.loop && pass >= 1) break;
+        const s = sounds[idx];
+        const t = timeAtBeat(plan.countIn + pass * plan.length + s.start);
+        if (t > horizon) break;
+        if (soundRef.current) {
+          const spb = 60 / tempoRef.current;
+          synth.playAt(s.midi, t, s.dur * spb, s.level, soundTone(s));
+        }
+        idx += 1;
+        if (idx >= sounds.length) {
+          idx = 0;
+          pass += 1;
+        }
+      }
+    };
+    schedule();
+    const timer = setInterval(schedule, 25);
+
+    let raf = 0;
+    let last: RiffPlayerView | null = null;
+    const frame = () => {
+      const pos = getPosition();
+      const st = practiceStateAt(plan, pos);
+      if (st.phase === 'done') {
+        stopMetro();
+        setView(null);
+        setInCountIn(false);
+        return;
+      }
+      let next: RiffPlayerView;
+      if (st.phase === 'countIn') {
+        next = { phase: 'countIn', countdown: st.countdown, pass: 0, step: -1, lit: [], positions: [] };
+      } else {
+        const on = soundingAt(sounds, st.beat).filter((s) => !s.dead);
+        next = {
+          phase: 'play',
+          countdown: 0,
+          pass: st.pass,
+          step: stepIndexIn(steps, st.beat),
+          lit: on.map((s) => s.noteId),
+          positions: on.map((s) => `${s.string}:${s.fret}`),
+        };
+      }
+      if (!same(last, next)) {
+        last = next;
+        setView(next);
+      }
+      setInCountIn(pos < plan.countIn - 0.75);
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    return () => {
+      clearInterval(timer);
+      cancelAnimationFrame(raf);
+      synth.stopScheduled();
+      synth.dispose();
+    };
+  }, [playing, getContext, getPosition, timeAtBeat, stopMetro]);
+
+  const start = () => {
+    const plan = practicePlan(riff, countInBars, loop);
+    planRef.current = { plan, sounds: riffSounds(riff), riff };
+    setInCountIn(plan.countIn > 0);
+    setView(null);
+    metro.start();
+  };
+  const stop = () => {
+    metro.stop();
+    setView(null);
+    setInCountIn(false);
+  };
+
+  const lit = useMemo(() => new Set(view?.lit ?? []), [view?.lit]);
+  const positions = useMemo(() => new Set(view?.positions ?? []), [view?.positions]);
+
+  return { playing, start, stop, view, lit, positions, pulse: metro.pulse };
+}

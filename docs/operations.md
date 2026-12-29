@@ -26,7 +26,9 @@ accounts and don't "reset" state by deleting rows.
 - SQL lives in `supabase/migrations/` (`0001` … `0006` applied; **`0007_song_reviews.sql`
   then `0008_groups.sql` — submissions, groups, share links — must be run, in
   that order**, before those features work; until then no shared songs show).
-  Don't re-run 0007 after 0008. Add the next number for any change.
+  Don't re-run 0007 after 0008. **`0009_riffs.sql`** (the personal riff library,
+  Drills & Skills → Riffs) must be run before signed-in users can save riffs;
+  guests and riffs inside songs work without it. Add the next number for any change.
 - Migrations must be **additive and idempotent** (`if not exists`,
   `create or replace`, guarded `alter`s) and are run by hand in the `ttn-chords`
   SQL editor. Flag anything that drops or rewrites data before running it.

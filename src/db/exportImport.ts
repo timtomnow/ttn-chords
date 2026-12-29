@@ -15,6 +15,7 @@ import type {
   ReportTemplate,
   RhythmPattern,
   RhythmSymbol,
+  Riff,
   Setlist,
   Song,
 } from '@/types';
@@ -29,6 +30,7 @@ const ROW_TABLES = [
   'chordDefinitions',
   'reportTemplates',
   'settings',
+  'riffs',
 ] as const;
 type RowTable = (typeof ROW_TABLES)[number];
 
@@ -65,6 +67,8 @@ export type ExportPayload = {
   chordDefinitions: ChordDefinition[];
   reportTemplates: ReportTemplate[];
   settings: AppSettings[];
+  /** Guest riff library. Added in v5; absent in older backups (read as []). */
+  riffs: Riff[];
 };
 
 export type ImportMode = 'merge' | 'replace';
@@ -140,6 +144,7 @@ export async function exportData(): Promise<ExportPayload> {
     chordDefinitions: rows.chordDefinitions as ChordDefinition[],
     reportTemplates: rows.reportTemplates as ReportTemplate[],
     settings: rows.settings as AppSettings[],
+    riffs: rows.riffs as Riff[],
   };
 }
 
@@ -207,6 +212,7 @@ export function parseExportPayload(value: unknown): ExportPayload {
     chordDefinitions: rows('chordDefinitions') as ChordDefinition[],
     reportTemplates: rows('reportTemplates') as ReportTemplate[],
     settings: rows('settings') as AppSettings[],
+    riffs: rows('riffs') as Riff[],
   };
 }
 

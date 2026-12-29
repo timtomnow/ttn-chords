@@ -8,6 +8,9 @@ import { DrillsHome } from './tools/DrillsHome';
 import { ScaleDrillPage } from './tools/ScaleDrillPage';
 import { IntervalQuizPage } from './tools/IntervalQuizPage';
 import { ProgressionQuizPage } from './tools/ProgressionQuizPage';
+import { RiffsHome } from './tools/RiffsHome';
+import { RiffPracticePage } from './tools/RiffPracticePage';
+import { RiffEditPage } from './tools/RiffEditPage';
 
 export function Tools() {
   return (
@@ -21,6 +24,9 @@ export function Tools() {
       <Route path="drills/scales" element={<ScaleDrillPage />} />
       <Route path="drills/intervals" element={<IntervalQuizPage />} />
       <Route path="drills/progressions" element={<ProgressionQuizPage />} />
+      <Route path="drills/riffs" element={<RiffsHome />} />
+      <Route path="drills/riffs/:id" element={<RiffPracticePage />} />
+      <Route path="drills/riffs/:id/edit" element={<RiffEditPage />} />
     </Routes>
   );
 }

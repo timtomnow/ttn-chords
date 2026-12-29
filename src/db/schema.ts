@@ -9,12 +9,13 @@ import type {
   ReportTemplate,
   RhythmPattern,
   RhythmSymbol,
+  Riff,
   Setlist,
   Song,
 } from '@/types';
 
 /** Bumped whenever the on-disk shape changes. Written into JSON exports. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export class TtnChordsDB extends Dexie {
   songs!: Table<Song, string>;
@@ -27,6 +28,7 @@ export class TtnChordsDB extends Dexie {
   reportTemplates!: Table<ReportTemplate, string>;
   photos!: Table<Photo, string>;
   settings!: Table<AppSettings, string>;
+  riffs!: Table<Riff, string>;
 
   constructor() {
     super('ttn-chords');
@@ -71,6 +73,11 @@ export class TtnChordsDB extends Dexie {
     // table that just starts empty; nothing existing changes shape.
     this.version(4).stores({
       chordSounds: 'id, chord, createdAt',
+    });
+    // v5: the riff library (Drills & Skills → Riffs) for guests; signed-in
+    // users keep theirs in the cloud `riffs` table. Additive — a new table.
+    this.version(5).stores({
+      riffs: 'id, name, createdAt',
     });
   }
 }

@@ -426,6 +426,23 @@ unlinks its songs — it never deletes them.
 > Don't re-run 0007 after 0008: it would bring back the 0007 policy and
 > function that 0008 replaces.
 
+## Riff library (migration 0009)
+
+```sql
+create table public.riffs (               -- JSON aggregate, like setlists
+  id         uuid primary key,            -- app-supplied (newId)
+  user_id    uuid not null references profiles(id) on delete cascade,
+  title      text not null,               -- mirrors content.name
+  content    jsonb not null default '{}', -- the whole app Riff
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- RLS riffs_own: for all using/with check (user_id = auth.uid() or is_admin())
+```
+
+Riffs used in a song are copied into that song's `content` (`Song.riffs`), so
+songs never depend on a `riffs` row and shared songs carry their riffs.
+
 ## Storefront read helpers (SECURITY DEFINER RPCs)
 
 So logged-out / non-entitled visitors can see a useful catalogue without the

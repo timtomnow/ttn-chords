@@ -99,6 +99,12 @@ export type Section = {
   /** How many times the section repeats when performed. */
   repeat?: number;
   /**
+   * Riffs (tabs) dropped into this part, each at a beat. The riff itself is a
+   * copy stored once on the song (`Song.riffs`); placements reference it by id,
+   * so it plays every time this part plays. Additive/optional.
+   */
+  riffs?: RiffPlacement[];
+  /**
    * Bar-grid source text for a chord-grid-authored section, e.g.
    * `|: G | C | Am  D :| x2` (see `lib/chordGrid.ts`). The COMPILED chord events
    * in `lines` stay canonical — this is the authored source the editor recompiles
@@ -245,6 +251,13 @@ export type Song = {
    * ordinary events. Optional/additive (lives in the cloud `content` JSON).
    */
   chordPatterns?: ChordPattern[];
+  /**
+   * The song's own riffs (tabs). COPIES, not references to the user's riff
+   * library, so a shared song always carries its riffs to everyone who can
+   * read it. Parts place them with `Section.riffs`. Additive/optional (lives in
+   * the cloud `content` JSON).
+   */
+  riffs?: Riff[];
   /** User-controlled ordering in the library. */
   order: number;
   createdAt: number;
@@ -620,6 +633,101 @@ export type ProgressionQuizSettings = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────
+// Riffs — short tabs for guitar / ukulele / bass (Drills & Skills + songs)
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * How a note is reached from the previous note on the SAME string — the
+ * connected (legato) techniques: hammer-on `h`, pull-off `p`, slide `/` `\`
+ * (direction comes from the frets), tap `t`.
+ */
+export type RiffLink = 'hammer' | 'pull' | 'slide' | 'tap';
+
+/**
+ * One fretted note in a riff. Several notes on the same beat (different
+ * strings) make a double-stop or chord. Timing uses the same exact rational
+ * `Beats` as chord events, measured from the start of the riff.
+ */
+export type RiffNote = {
+  id: string;
+  /** String index in physical order, thickest first (the Fretboard tool's
+   *  order: guitar 0 = low E … 5 = high E). */
+  string: number;
+  /** Fret 0–24 (0 = open). Ignored for sound when `dead`. */
+  fret: number;
+  /** Onset in quarter-note beats from the riff's start. */
+  beat: Beats;
+  /** How long it rings. Absent = until the next note on that string (or the
+   *  next onset of the riff, whichever is sooner), capped at the riff's end. */
+  dur?: Beats;
+  /** Connected from the previous note on this string. */
+  link?: RiffLink;
+  /** Bend up by this many semitones (1 = ½, 2 = full, 3 = 1½). */
+  bend?: number;
+  /** Bend and release back to the fretted pitch within the note. */
+  release?: boolean;
+  vibrato?: boolean;
+  /** Natural harmonic: written <12>, sounds an octave-ish higher. */
+  harmonic?: boolean;
+  /** Ghost note: written (5), played softly. */
+  ghost?: boolean;
+  /** Dead/muted string: written x, a percussive click with no pitch. */
+  dead?: boolean;
+  /** Palm-muted (P.M.): short and dull. */
+  palmMute?: boolean;
+};
+
+/** One bar of a riff: how finely it is gridded (steps per quarter-note beat:
+ *  1 quarters, 2 eighths, 3 triplets, 4 sixteenths, 6 sixteenth triplets). */
+export type RiffBar = { subdivision: number };
+
+/** Instruments a riff can be written for (the Fretboard tool's set). */
+export type RiffInstrument = FretboardInstrument;
+
+/**
+ * A riff: a short tab. Lives in the user's riff library (cloud `riffs` table,
+ * or the local Dexie table for guests), and copied into `Song.riffs` when used
+ * in a song.
+ */
+export type Riff = {
+  id: string;
+  name: string;
+  instrument: RiffInstrument;
+  timeSignature: TimeSignature;
+  /** The bars, in order; their count is the riff's length. */
+  bars: RiffBar[];
+  notes: RiffNote[];
+  /** Practice tempo (quarter-note BPM). */
+  tempo?: number;
+  description?: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** A riff dropped into a song part at a beat (see `Section.riffs`). */
+export type RiffPlacement = {
+  id: string;
+  /** Id of a riff in `Song.riffs`. */
+  riffId: string;
+  /** Where it starts, in quarter-note beats from the start of the part. */
+  beat: Beats;
+};
+
+/** Drills & Skills → Riffs practice preferences. Additive; non-indexed. */
+export type RiffPracticeSettings = {
+  /** Count-in length in whole bars (0–2). */
+  countInBars: number;
+  /** Play the riff over and over until stopped. */
+  loop: boolean;
+  /** Metronome click while playing (the count-in always clicks). */
+  click: boolean;
+  /** Play the riff's notes (off = just the click and the visuals). */
+  sound: boolean;
+  /** Practice speed as a percentage of the riff's tempo. */
+  speed: number;
+};
+
+// ─────────────────────────────────────────────────────────────────────────
 // Shared: photos/images + app settings
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -693,5 +801,12 @@ export type AppSettings = {
   progressionQuiz?: ProgressionQuizSettings;
   /** Chord-sound (play-along) preferences for the Highway. Additive; non-indexed. */
   chordSounds?: ChordSoundSettings;
+  /** Riffs practice preferences (Drills & Skills). Additive; non-indexed. */
+  riffPractice?: RiffPracticeSettings;
+  /**
+   * Play a song's riffs during playback (Highway / Prompter). Absent = on.
+   * Riff markers show either way. Additive; non-indexed.
+   */
+  playRiffs?: boolean;
   updatedAt: number;
 };

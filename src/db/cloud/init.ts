@@ -9,6 +9,7 @@ import { songsList, catalogList } from './songs';
 import { groupsList } from './groups';
 import { mySubmissionsList, reviewQueueList } from './reviews';
 import { setlistsList } from './setlists';
+import { riffsList } from './riffs';
 import { storefrontList, entitlementsList } from './bundles';
 import { notificationsList } from './notifications';
 
@@ -16,6 +17,7 @@ import { notificationsList } from './notifications';
 const userScoped = [
   songsList,
   setlistsList,
+  riffsList,
   catalogList,
   groupsList,
   entitlementsList,

@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addBeats,
+  fretText,
+  linkSymbol,
+  newRiff,
+  noteEnd,
+  noteMidi,
+  normalizeRiff,
+  practicePlan,
+  practiceStateAt,
+  riffLength,
+  riffSounds,
+  riffSteps,
+  setBarCount,
+  setInstrument,
+  setNote,
+  setSubdivision,
+  setTimeSignature,
+  shiftFrets,
+  soundingAt,
+  stepIndexAt,
+  updateNote,
+} from './riff';
+import type { Riff } from '@/types';
+
+let counter = 0;
+const id = () => `n${++counter}`;
+const base = (): Riff => newRiff('r1');
+
+describe('beats + steps', () => {
+  it('adds rational beats exactly', () => {
+    expect(addBeats({ n: 1, d: 3 }, { n: 1, d: 6 })).toEqual({ n: 1, d: 2 });
+  });
+
+  it('lays out a grid per bar with counting syllables', () => {
+    const r = { ...base(), bars: [{ subdivision: 2 }, { subdivision: 4 }] };
+    const steps = riffSteps(r);
+    expect(steps).toHaveLength(8 + 16);
+    expect(steps.slice(0, 4).map((s) => s.count)).toEqual(['1', '&', '2', '&']);
+    expect(steps[8]).toMatchObject({ bar: 1, barStart: true, count: '1' });
+    expect(steps.slice(8, 12).map((s) => s.count)).toEqual(['1', 'e', '&', 'a']);
+    expect(steps[9].beat).toEqual({ n: 17, d: 4 });
+  });
+
+  it('handles triplets and compound time', () => {
+    const tri = riffSteps({ ...base(), bars: [{ subdivision: 3 }] });
+    expect(tri).toHaveLength(12);
+    expect(tri[1].beat).toEqual({ n: 1, d: 3 });
+    const six8 = { ...base(), timeSignature: { beats: 6, unit: 8 }, bars: [{ subdivision: 2 }] };
+    expect(riffLength(six8)).toBe(3);
+    expect(riffSteps(six8)).toHaveLength(6);
+  });
+});
+
+describe('edits', () => {
+  it('sets, replaces and stacks notes on a beat', () => {
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 3, id);
+    r = setNote(r, 1, { n: 0, d: 1 }, 2, id); // double-stop
+    r = setNote(r, 0, { n: 0, d: 1 }, 5, id); // replace
+    expect(r.notes).toHaveLength(2);
+    expect(r.notes.map((n) => [n.string, n.fret])).toEqual([
+      [0, 5],
+      [1, 2],
+    ]);
+  });
+
+  it('keeps techniques when re-fretting and tidies cleared flags', () => {
+    let r = setNote(base(), 2, { n: 1, d: 1 }, 7, id);
+    const nid = r.notes[0].id;
+    r = updateNote(r, nid, { bend: 2, vibrato: true });
+    r = setNote(r, 2, { n: 1, d: 1 }, 9, id);
+    expect(r.notes[0]).toMatchObject({ fret: 9, bend: 2, vibrato: true });
+    r = updateNote(r, nid, { vibrato: false, bend: undefined });
+    expect(Object.keys(r.notes[0]).sort()).toEqual(['beat', 'fret', 'id', 'string']);
+  });
+
+  it('snaps notes when a bar gets a coarser grid', () => {
+    let r = { ...base(), bars: [{ subdivision: 4 }] };
+    r = setNote(r, 0, { n: 1, d: 4 }, 1, id); // "e" of 1 → rounds up to "&"
+    r = setNote(r, 0, { n: 0, d: 1 }, 0, id);
+    r = setNote(r, 1, { n: 3, d: 4 }, 2, id); // "a" of 1 → rounds up to beat 2
+    r = setSubdivision(r, 0, 2);
+    expect(r.notes.map((n) => [n.string, n.beat.n / n.beat.d])).toEqual([
+      [0, 0],
+      [0, 0.5],
+      [1, 1],
+    ]);
+  });
+
+  it('drops the later note when two snap onto one step', () => {
+    let r = { ...base(), bars: [{ subdivision: 4 }] };
+    r = setNote(r, 0, { n: 0, d: 1 }, 3, id);
+    r = setNote(r, 0, { n: 1, d: 4 }, 5, id);
+    r = setSubdivision(r, 0, 1);
+    expect(r.notes).toHaveLength(1);
+    expect(r.notes[0].fret).toBe(3);
+  });
+
+  it('removes notes past the end when bars shrink or the meter changes', () => {
+    let r = setNote(base(), 0, { n: 5, d: 1 }, 3, id); // bar 2
+    expect(setBarCount(r, 1).notes).toHaveLength(0);
+    r = setBarCount(r, 3);
+    expect(r.bars).toHaveLength(3);
+    const three4 = setTimeSignature(r, { beats: 3, unit: 4 });
+    expect(riffLength(three4)).toBe(9);
+    expect(three4.notes).toHaveLength(1);
+  });
+
+  it('drops notes on strings the new instrument lacks', () => {
+    let r = setNote(base(), 5, { n: 0, d: 1 }, 0, id);
+    r = setNote(r, 0, { n: 0, d: 1 }, 0, id);
+    expect(setInstrument(r, 'bass').notes.map((n) => n.string)).toEqual([0]);
+  });
+
+  it('shifts frets unless a note would leave the neck', () => {
+    const r = setNote(base(), 0, { n: 0, d: 1 }, 1, id);
+    expect(shiftFrets(r, 2)!.notes[0].fret).toBe(3);
+    expect(shiftFrets(r, -2)).toBeNull();
+  });
+
+  it('normalizes junk', () => {
+    const r = normalizeRiff({ id: 'x', notes: [{ id: 'a', string: 9, fret: 1, beat: { n: 0, d: 1 } }] });
+    expect(r.bars).toHaveLength(1);
+    expect(r.notes).toHaveLength(0);
+  });
+});
+
+describe('writing + sound', () => {
+  it('writes cells and links', () => {
+    expect(fretText({ id: 'a', string: 0, fret: 5, beat: { n: 0, d: 1 } })).toBe('5');
+    expect(fretText({ id: 'a', string: 0, fret: 5, beat: { n: 0, d: 1 }, dead: true })).toBe('x');
+    expect(fretText({ id: 'a', string: 0, fret: 12, beat: { n: 0, d: 1 }, harmonic: true })).toBe('<12>');
+    expect(fretText({ id: 'a', string: 0, fret: 3, beat: { n: 0, d: 1 }, ghost: true })).toBe('(3)');
+    expect(linkSymbol('slide', 7, 5)).toBe('\\');
+    expect(linkSymbol('slide', 5, 7)).toBe('/');
+    expect(linkSymbol('hammer', 5, 7)).toBe('h');
+  });
+
+  it('pitches notes from the instrument tuning, harmonics included', () => {
+    const r = base();
+    expect(noteMidi(r, { id: 'a', string: 0, fret: 3, beat: { n: 0, d: 1 } })).toBe(43);
+    expect(noteMidi(r, { id: 'a', string: 0, fret: 7, beat: { n: 0, d: 1 }, harmonic: true })).toBe(59);
+    const uke = { ...r, instrument: 'ukulele' as const };
+    expect(noteMidi(uke, { id: 'a', string: 0, fret: 0, beat: { n: 0, d: 1 } })).toBe(67);
+  });
+
+  it('rings a note until its string is played again', () => {
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 5, id);
+    r = setNote(r, 1, { n: 1, d: 2 }, 7, id);
+    r = setNote(r, 0, { n: 1, d: 1 }, 7, id);
+    expect(noteEnd(r, r.notes[0])).toBe(1);
+    // nothing follows the last note, so it rings up to the 4-beat cap
+    expect(noteEnd(r, r.notes[2])).toBe(5);
+  });
+
+  it('turns techniques into sound hints', () => {
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 5, id);
+    r = setNote(r, 0, { n: 1, d: 2 }, 7, id);
+    r = updateNote(r, r.notes[1].id, { link: 'slide' });
+    r = setNote(r, 1, { n: 1, d: 1 }, 2, id);
+    r = updateNote(r, r.notes[2].id, { ghost: true });
+    const s = riffSounds(r, 2);
+    expect(s[1]).toMatchObject({ legato: true, slideFrom: 47, midi: 49 });
+    expect(s[2].level).toBeLessThan(0.5);
+    expect(soundingAt(s, 0.1).map((x) => x.fret)).toEqual([5]);
+  });
+});
+
+describe('practice timing', () => {
+  it('counts in, plays, loops or ends', () => {
+    const plan = practicePlan(base(), 1, false);
+    expect(plan).toEqual({ countIn: 4, length: 8, loop: false });
+    expect(practiceStateAt(plan, 1.5)).toEqual({ phase: 'countIn', countdown: 3 });
+    expect(practiceStateAt(plan, 6)).toEqual({ phase: 'play', beat: 2, pass: 0 });
+    expect(practiceStateAt(plan, 12)).toEqual({ phase: 'done' });
+    expect(practiceStateAt({ ...plan, loop: true }, 13)).toEqual({ phase: 'play', beat: 1, pass: 1 });
+  });
+
+  it('finds steps by beat', () => {
+    const steps = riffSteps(base());
+    expect(stepIndexAt(steps, 1.5)).toBe(3);
+    expect(stepIndexAt(steps, 1.25)).toBe(-1);
+  });
+});
