@@ -3,7 +3,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Play, Trash2 } from 'lucide-react';
+import { Play, Trash2, Users } from 'lucide-react';
+import { useAuth } from '@/auth/AuthProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RiffEditor } from '@/components/riffs/RiffEditor';
 import { BackToTools } from './DrillsHome';
@@ -13,20 +14,25 @@ import type { Riff } from '@/types';
 
 export function RiffEditPage() {
   const { id } = useParams();
-  const riff = useRiff(id);
-  if (riff === undefined) return <p className="text-sm text-ink-500">Loading…</p>;
-  if (riff === null) {
+  const found = useRiff(id);
+  const { isAdmin } = useAuth();
+  if (found === undefined) return <p className="text-sm text-ink-500">Loading…</p>;
+  if (found === null || (!found.mine && !isAdmin)) {
     return (
       <div className="mx-auto max-w-3xl">
         <BackToTools to="../.." label="Riffs" />
-        <p className="text-sm text-ink-500">That riff doesn’t exist (it may have been deleted).</p>
+        <p className="text-sm text-ink-500">
+          {found === null
+            ? 'That riff doesn’t exist (it may have been deleted).'
+            : 'This is a shared riff — copy it to My riffs to change it.'}
+        </p>
       </div>
     );
   }
-  return <Editor key={riff.id} initial={riff} />;
+  return <Editor key={found.riff.id} initial={found.riff} canShare={isAdmin} />;
 }
 
-function Editor({ initial }: { initial: Riff }) {
+function Editor({ initial, canShare }: { initial: Riff; canShare: boolean }) {
   const navigate = useNavigate();
   const settings = useSettings();
   const preferFlats = { ...DEFAULT_FRETBOARD, ...settings?.fretboard }.preferFlats;
@@ -86,6 +92,25 @@ function Editor({ initial }: { initial: Riff }) {
           </>
         }
       />
+      {canShare && (
+        <label className="card mb-4 flex cursor-pointer items-center justify-between gap-3 p-3">
+          <span className="flex items-center gap-2 text-sm">
+            <Users size={16} className="text-accent" />
+            <span>
+              Shared with everyone
+              <span className="block text-xs text-ink-500 dark:text-ink-400">
+                Everyone (guests too) sees it under Drills &amp; Skills → Riffs and can practise it.
+              </span>
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="h-5 w-5 shrink-0 accent-accent"
+            checked={!!riff.shared}
+            onChange={(e) => setRiff({ ...riff, shared: e.target.checked || undefined })}
+          />
+        </label>
+      )}
       <RiffEditor riff={riff} onChange={setRiff} preferFlats={preferFlats} />
     </div>
   );

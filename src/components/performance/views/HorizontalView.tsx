@@ -1118,6 +1118,7 @@ function HorizontalView({
         const shown: RiffNow | null = riffNow ?? (peek ? { cue: peek, step: -1, lit: [], inBeats: 0 } : null);
         return shown ? (
           <RiffNowStrip
+            songId={song.id}
             now={shown}
             transpose={transpose + shown.cue.riff.transpose}
             preferFlats={preferFlats}

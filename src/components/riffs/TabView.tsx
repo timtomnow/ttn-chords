@@ -38,6 +38,8 @@ export type TabViewProps = {
   lit?: ReadonlySet<string>;
   /** Keep the current step / cursor scrolled into view. */
   follow?: boolean;
+  /** Steps being practised [from, to): everything outside is faded. */
+  region?: { from: number; to: number } | null;
   preferFlats?: boolean;
   className?: string;
 };
@@ -58,6 +60,7 @@ export function TabView({
   currentStep,
   lit,
   follow,
+  region,
   preferFlats = false,
   className,
 }: TabViewProps) {
@@ -326,6 +329,24 @@ export function TabView({
             </g>
           );
         })}
+
+        {/* Fade what's outside the practised bars */}
+        {region &&
+          [
+            [0, region.from],
+            [region.to, steps.length],
+          ].map(([a, b]) =>
+            b > a && layout.xs[a] ? (
+              <rect
+                key={`r${a}`}
+                x={layout.xs[a].x}
+                y={0}
+                width={(layout.xs[b - 1]?.x ?? layout.xs[a].x) + (layout.xs[b - 1]?.w ?? 0) - layout.xs[a].x}
+                height={height}
+                className="pointer-events-none fill-white/70 dark:fill-ink-900/70"
+              />
+            ) : null,
+          )}
 
         {/* Tap targets */}
         {onCellClick &&

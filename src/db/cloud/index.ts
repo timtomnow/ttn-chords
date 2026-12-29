@@ -21,6 +21,7 @@ export {
 } from './setlists';
 export {
   useRiffs,
+  useSharedRiffs,
   useRiff,
   createRiff,
   updateRiff,

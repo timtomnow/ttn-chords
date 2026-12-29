@@ -166,8 +166,15 @@ chord. Changing a bar's grid snaps that bar's notes to the new steps.
 - **Library:** Drills & Skills → Riffs is the user's personal riff library — the
   cloud `riffs` table (migration 0009), or the Dexie `riffs` table (v5) for
   guests. It's where riffs are written (`components/riffs/RiffEditor`) and
-  practised (tab + fretboard lit at the exact string/fret, metronome clock,
-  count-in, loop, speed %).
+  practised (`components/riffs/RiffPractice`: tab + fretboard lit at the exact
+  string/fret on the metronome clock; tempo, count-in, once/loop, loop a range
+  of bars with the rest faded, optional rest bar between repeats).
+- **Shared riffs** (migration 0010): admins can mark a library riff `shared`
+  (a column, guarded by a trigger so only admins can change it). Shared rows are
+  readable by everyone, guests included, and show as "Shared riffs" under
+  Drills & Skills → Riffs (`sharedRiffsList`); others can practise them or copy
+  one into their own library. Admins can edit/delete any shared riff (saves keep
+  the original `user_id`).
 - **In songs:** a song carries **copies** in `Song.riffs` (never references to
   library rows, so a shared song brings its riffs to everyone who can read it —
   same reason shared songs are owner-less copies). A part places one with
@@ -177,7 +184,9 @@ chord. Changing a bar's grid snaps that bar's notes to the new steps.
   cover a riff that runs past its last chord. Playback (Highway + Prompter)
   schedules riff notes on the transport's AudioContext via `lib/riffCues.ts`
   (same `PlayMap` as chord sounds) unless `AppSettings.playRiffs === false`; the
-  reading views mark where a riff comes in with **✱** and show it as tab.
+  reading views mark where a riff comes in with **✱** and show it as tab, with a
+  **Practise** link to `/songs/:id/riffs/:riffId/practise` (works on shared
+  songs too, so students can practise a song's riffs).
 - Sound comes from the Fretboard synth (`lib/fretboardAudio.ts`), extended with
   a `NoteTone` (legato attack, slide glide, bend/release ramps, vibrato LFO,
   dead/palm-muted damping, harmonic timbre).

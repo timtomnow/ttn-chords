@@ -661,6 +661,7 @@ function Editor({ song }: { song: Song }) {
           onChange={changeRiffs}
           onEdit={(id) => void saveAndGo(`/songs/${song.id}/riffs/${id}`)}
           onCreate={() => void createSongRiff()}
+          onPractise={(id) => void saveAndGo(`/songs/${song.id}/riffs/${id}/practise`)}
         />
       </section>
 

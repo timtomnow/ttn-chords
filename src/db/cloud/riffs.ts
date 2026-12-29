@@ -1,7 +1,13 @@
-// The personal riff library (Drills & Skills → Riffs), backed by Supabase. Same
+// The riff library (Drills & Skills → Riffs), backed by Supabase. Same
 // JSON-aggregate model as setlists: the whole app Riff lives in `content`, the
-// name is mirrored to `title`. In guest mode (src/lib/guest.ts) the same
-// functions read/write the local Dexie `riffs` table instead.
+// name is mirrored to `title`, and `shared` is its own column (migration 0010).
+//
+// Two lists:
+//  * riffsList       — MY riffs. Signed in: my `riffs` rows. Guest: the local
+//                      Dexie `riffs` table.
+//  * sharedRiffsList — riffs an admin has shared with everyone (minus my own,
+//                      which already show in my list). Read by everyone,
+//                      guests included (RLS: `shared` rows are public).
 //
 // Songs never reference these rows: a riff used in a song is COPIED into
 // `Song.riffs`, so shared songs carry their riffs to everyone.
@@ -14,75 +20,117 @@ import { copyRiff, newRiff, normalizeRiff } from '@/lib/riff';
 import type { Riff } from '@/types';
 import type { Json } from '@/lib/supabase/types';
 import { CloudList, useCloudList } from './reactive';
-import { getOwner, requireOwner } from './auth';
+import { getOwner, getUserId, requireOwner } from './auth';
 
 const now = () => Date.now();
+
+/** Who owns each cloud riff we've read, so an admin editing someone else's
+ *  shared riff doesn't take it over on save. */
+const ownerOf = new Map<string, string>();
+
+type RiffRow = { id: string; title: string; content: Json; shared: boolean; user_id: string };
+
+function rowToRiff(r: RiffRow): Riff {
+  ownerOf.set(r.id, r.user_id);
+  return normalizeRiff({ ...(r.content as object), id: r.id, name: r.title, shared: r.shared });
+}
+
+const byName = (a: Riff, b: Riff) => a.name.localeCompare(b.name);
 
 async function fetchRiffs(): Promise<Riff[]> {
   const owner = await getOwner();
   if (!owner) return [];
   let riffs: Riff[];
   if (owner.kind === 'local') {
-    riffs = (await db.riffs.toArray()).map(normalizeRiff);
+    riffs = (await db.riffs.toArray()).map((r) => normalizeRiff({ ...r, shared: false }));
   } else {
     const { data, error } = await supabase
       .from('riffs')
-      .select('id, title, content')
+      .select('id, title, content, shared, user_id')
       .eq('user_id', owner.uid);
     if (error) throw error;
-    riffs = (data ?? []).map((r) =>
-      normalizeRiff({ ...(r.content as object), id: r.id, name: r.title }),
-    );
+    riffs = (data ?? []).map(rowToRiff);
   }
-  riffs.sort((a, b) => a.name.localeCompare(b.name));
-  return riffs;
+  return riffs.sort(byName);
+}
+
+async function fetchSharedRiffs(): Promise<Riff[]> {
+  const uid = await getUserId();
+  let q = supabase.from('riffs').select('id, title, content, shared, user_id').eq('shared', true);
+  if (uid) q = q.neq('user_id', uid);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map(rowToRiff).sort(byName);
 }
 
 export const riffsList = new CloudList<Riff>(fetchRiffs);
+export const sharedRiffsList = new CloudList<Riff>(fetchSharedRiffs);
 
 export function useRiffs(): Riff[] | undefined {
   return useCloudList(riffsList);
 }
 
-/** One library riff: undefined while loading, null when it doesn't exist. */
-export function useRiff(id: string | undefined): Riff | null | undefined {
-  const riffs = useRiffs();
-  return useMemo(() => {
-    if (riffs === undefined) return undefined;
-    return riffs.find((r) => r.id === id) ?? null;
-  }, [riffs, id]);
+export function useSharedRiffs(): Riff[] | undefined {
+  return useCloudList(sharedRiffsList);
 }
 
-/** Insert or replace a whole riff. */
+/**
+ * One riff from my library or the shared ones: undefined while loading, null
+ * when it doesn't exist. `mine` says whether it's in my own library.
+ */
+export function useRiff(id: string | undefined): { riff: Riff; mine: boolean } | null | undefined {
+  const mine = useRiffs();
+  const shared = useSharedRiffs();
+  return useMemo(() => {
+    const own = mine?.find((r) => r.id === id);
+    if (own) return { riff: own, mine: true };
+    const sh = shared?.find((r) => r.id === id);
+    if (sh) return { riff: sh, mine: false };
+    if (mine === undefined || shared === undefined) return undefined;
+    return null;
+  }, [mine, shared, id]);
+}
+
+/** Insert or replace a whole riff. Only admins can change `shared` (enforced
+ *  by a trigger); everyone else just sends back what they read. */
 export async function upsertRiff(riff: Riff): Promise<void> {
   const owner = await requireOwner();
   if (owner.kind === 'local') {
-    await db.riffs.put(riff);
+    const { shared: _s, ...local } = riff;
+    void _s;
+    await db.riffs.put(local);
     return;
   }
+  const { shared, ...content } = riff;
   const { error } = await supabase.from('riffs').upsert({
     id: riff.id,
-    user_id: owner.uid,
+    user_id: ownerOf.get(riff.id) ?? owner.uid,
     title: riff.name,
-    content: riff as unknown as Json,
+    content: content as unknown as Json,
+    shared: !!shared,
     updated_at: new Date(riff.updatedAt).toISOString(),
   });
   if (error) throw error;
+  ownerOf.set(riff.id, ownerOf.get(riff.id) ?? owner.uid);
+}
+
+async function refreshBoth(): Promise<void> {
+  await Promise.all([riffsList.refresh(), sharedRiffsList.refresh()]);
 }
 
 export async function createRiff(patch: Partial<Riff> = {}): Promise<string> {
   const riff = newRiff(newId(), patch);
   await upsertRiff(riff);
-  await riffsList.refresh();
+  await refreshBoth();
   return riff.id;
 }
 
 export async function updateRiff(riff: Riff): Promise<void> {
   await upsertRiff({ ...riff, updatedAt: now() });
-  await riffsList.refresh();
+  await refreshBoth();
 }
 
-/** Copy any riff (a library one, or one from a song) into the library. */
+/** Copy any riff (a library one, a shared one, or one from a song) into my library. */
 export async function saveRiffToLibrary(riff: Riff, name?: string): Promise<string> {
   const copy = copyRiff(riff, newId(), name ? { name } : {});
   await upsertRiff(copy);
@@ -97,5 +145,5 @@ export async function deleteRiff(id: string): Promise<void> {
     const { error } = await supabase.from('riffs').delete().eq('id', id);
     if (error) throw error;
   }
-  await riffsList.refresh();
+  await refreshBoth();
 }

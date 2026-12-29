@@ -51,28 +51,46 @@ Put the cursor on a note to see its techniques:
 ## Practise a riff
 
 1. In **Riffs**, tap **Practise** on a riff.
-2. Choose a **Speed** (a percentage of the riff's BPM), a **Count-in**, and
-   whether to play it **Once** or **Loop**.
-3. Tap **Play**. After the count-in, the current beat lights up on the tab, and
+2. Set the tempo with **−** and **+**, tap the number to type a BPM, or tap
+   **50%**, **75%** or **100%** of the riff's own tempo.
+3. Choose a **Count-in**, and whether to play it **Once** or **Loop**.
+4. To work on part of the riff, choose the bars in **From** and **To**. The
+   other bars fade on the tab. Tap **Whole riff** to go back.
+5. When looping, turn on **Rest bar between repeats** for one bar of just the
+   click before each repeat.
+6. Tap **Play**. After the count-in, the current beat lights up on the tab, and
    each note lights up on the fretboard at the exact string and fret to play.
-4. Turn off **Play the riff** to hear only the click while you play the notes.
+7. Turn off **Play the riff** to hear only the click while you play the notes.
+
+## Shared riffs
+
+Riffs your teacher shares appear under **Shared riffs** on the Riffs page. Tap
+**Practise** to practise one, or the copy icon to put a copy in **My riffs**,
+where you can change it.
+
+> **Admins:** tap the people icon on one of your riffs to share it with
+> everyone (guests too), or tap **New shared riff**. The editor also has a
+> **Shared with everyone** switch. Tap the icon again to stop sharing.
 
 ## Use a riff in a song
 
 1. Open the song and tap **Edit**.
-2. In the **Riffs** card, tap **From My riffs** to copy one of your riffs into
-   the song, or **New riff** to write one just for this song.
+2. In the **Riffs** card, tap **From riff library** to copy one of your riffs
+   (or a shared one) into the song, or **New riff** to write one just for this
+   song.
 3. In a part, tap **Add riff**, then choose the riff and the **bar** and
    **beat** where it starts. The riff plays every time that part plays.
 
 When you play the song, a **✱** marker shows where each riff comes in. Tap the
-marker to see its tab. In the **Highway** and **Prompter** views, the riff's tab
-follows along under the song as it plays. To silence riffs, open the player's
+marker to see its tab, and **Practise** to practise it on its own.
+**Practise** also appears on the riff's tab strip in the Highway and Prompter
+views, and on each riff in the song editor. In the **Highway** and **Prompter**
+views, the riff's tab follows along under the song as it plays. To silence riffs, open the player's
 metronome settings and turn off **Play riffs**.
 
 The song keeps its own copy of each riff. Editing a riff in your library does
-not change songs that already use it. To practise a song's riff in Drills &
-Skills, tap the save icon on it in the song editor.
+not change songs that already use it. To keep a song's riff in Drills & Skills
+too, tap **Copy to My riffs** on its practice page.
 
 ## Related
 

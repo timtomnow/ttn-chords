@@ -130,6 +130,7 @@ export function ScrollFrame({
               riff={r.riff}
               where={placementLabel(r.placement.beat, barBeats)}
               preferFlats={preferFlats}
+              songId={song.id}
             />
           );
           return (

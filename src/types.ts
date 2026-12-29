@@ -700,6 +700,11 @@ export type Riff = {
   /** Practice tempo (quarter-note BPM). */
   tempo?: number;
   description?: string;
+  /**
+   * Library riffs only: shared with everyone (admins set this; mirrors the
+   * cloud `riffs.shared` column). Never meaningful on a song's copy.
+   */
+  shared?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -725,6 +730,8 @@ export type RiffPracticeSettings = {
   sound: boolean;
   /** Practice speed as a percentage of the riff's tempo. */
   speed: number;
+  /** When looping, one bar of rest (click only) between repeats. */
+  restBar?: boolean;
 };
 
 // ─────────────────────────────────────────────────────────────────────────

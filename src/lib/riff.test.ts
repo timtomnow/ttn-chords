@@ -9,6 +9,7 @@ import {
   normalizeRiff,
   practicePlan,
   practiceStateAt,
+  regionSounds,
   riffLength,
   riffSounds,
   riffSteps,
@@ -169,12 +170,34 @@ describe('writing + sound', () => {
 
 describe('practice timing', () => {
   it('counts in, plays, loops or ends', () => {
-    const plan = practicePlan(base(), 1, false);
-    expect(plan).toEqual({ countIn: 4, length: 8, loop: false });
+    const plan = practicePlan(base(), { countInBars: 1, loop: false });
+    expect(plan).toEqual({ countIn: 4, start: 0, length: 8, gap: 0, loop: false });
     expect(practiceStateAt(plan, 1.5)).toEqual({ phase: 'countIn', countdown: 3 });
     expect(practiceStateAt(plan, 6)).toEqual({ phase: 'play', beat: 2, pass: 0 });
     expect(practiceStateAt(plan, 12)).toEqual({ phase: 'done' });
     expect(practiceStateAt({ ...plan, loop: true }, 13)).toEqual({ phase: 'play', beat: 1, pass: 1 });
+  });
+
+  it('loops a range of bars with a rest bar between repeats', () => {
+    const r = setBarCount(base(), 4);
+    const plan = practicePlan(r, { countInBars: 0, loop: true, fromBar: 1, toBar: 2, restBar: true });
+    expect(plan).toMatchObject({ start: 4, length: 8, gap: 4 });
+    expect(practiceStateAt(plan, 0)).toEqual({ phase: 'play', beat: 4, pass: 0 });
+    expect(practiceStateAt(plan, 9)).toEqual({ phase: 'rest', countdown: 3, pass: 0 });
+    expect(practiceStateAt(plan, 13)).toEqual({ phase: 'play', beat: 5, pass: 1 });
+    // no rest bar when playing once
+    expect(practicePlan(r, { countInBars: 0, loop: false, restBar: true }).gap).toBe(0);
+  });
+
+  it('keeps only the sounds in the looped bars, cut at the end', () => {
+    let r = setBarCount(base(), 3);
+    r = setNote(r, 0, { n: 0, d: 1 }, 1, id);
+    r = setNote(r, 0, { n: 7, d: 1 }, 2, id); // last beat of bar 2, rings on
+    r = setNote(r, 0, { n: 9, d: 1 }, 3, id);
+    const plan = practicePlan(r, { countInBars: 0, loop: true, fromBar: 1, toBar: 1 });
+    const s = regionSounds(riffSounds(r), plan);
+    expect(s.map((x) => x.fret)).toEqual([2]);
+    expect(s[0].dur).toBe(1);
   });
 
   it('finds steps by beat', () => {

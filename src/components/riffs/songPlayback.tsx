@@ -9,6 +9,8 @@
 //                     riff comes in; tap it to see the tab.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Play } from 'lucide-react';
 import { TabView } from './TabView';
 import { FretboardSynth, type NoteTone } from '@/lib/fretboardAudio';
 import { riffSteps, soundingAt, stepIndexIn, type RiffSound } from '@/lib/riff';
@@ -143,11 +145,30 @@ export function riffNowAt(cues: RiffCue[], songBeat: number, leadBeats: number):
 }
 
 /** The live tab strip for the riff playing now (or coming up next). */
+/** Where a song riff is practised. */
+export const songRiffPractisePath = (songId: string, riffId: string) =>
+  `/songs/${songId}/riffs/${riffId}/practise`;
+
+/** Small "Practise" link for a song riff. */
+function PractiseLink({ to }: { to: string }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-ink-600 hover:bg-accent/10 hover:text-accent dark:text-ink-300"
+      title="Practise this riff: loop it, slow it down, see it on the fretboard"
+    >
+      <Play size={11} /> Practise
+    </Link>
+  );
+}
+
 export function RiffNowStrip({
   now,
   transpose,
   preferFlats,
+  songId,
 }: {
+  songId?: string;
   now: RiffNow;
   /** Total semitones the song is transposed by (shell + occurrence). */
   transpose: number;
@@ -165,6 +186,11 @@ export function RiffNowStrip({
         {transpose !== 0 && (
           <span className="text-ink-400" title="The song is transposed; the tab shows the riff as written">
             sounds {transpose > 0 ? `+${transpose}` : transpose}
+          </span>
+        )}
+        {songId && (
+          <span className="ml-auto">
+            <PractiseLink to={songRiffPractisePath(songId, riff.id)} />
           </span>
         )}
       </div>
@@ -196,7 +222,9 @@ export function RiffMarker({
   riff,
   where,
   preferFlats,
+  songId,
 }: {
+  songId?: string;
   riff: Riff;
   /** Where in the part it comes in, e.g. "bar 2, beat 3". */
   where?: string;
@@ -219,6 +247,11 @@ export function RiffMarker({
       {open && (
         <div className="mt-1 max-w-full">
           <TabView riff={riff} compact preferFlats={preferFlats} />
+          {songId && (
+            <div className="mt-0.5 text-[0.7rem]">
+              <PractiseLink to={songRiffPractisePath(songId, riff.id)} />
+            </div>
+          )}
         </div>
       )}
     </div>

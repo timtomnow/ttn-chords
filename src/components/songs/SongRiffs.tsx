@@ -6,9 +6,9 @@
 //    reading views mark it with ✱.
 
 import { useState } from 'react';
-import { Library, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { Library, Pencil, Play, Plus, Save, Trash2, Users } from 'lucide-react';
 import { TabView } from '@/components/riffs/TabView';
-import { saveRiffToLibrary, useRiffs } from '@/db/repo';
+import { saveRiffToLibrary, useRiffs, useSharedRiffs } from '@/db/repo';
 import { getFretboardInstrument } from '@/lib/fretboard';
 import { newId } from '@/lib/id';
 import { copyRiff, reduceBeats, riffLength } from '@/lib/riff';
@@ -19,15 +19,20 @@ export function SongRiffsCard({
   onChange,
   onEdit,
   onCreate,
+  onPractise,
 }: {
   riffs: Riff[];
   onChange: (riffs: Riff[]) => void;
+  /** Open a song riff on the practice page. */
+  onPractise: (riffId: string) => void;
   /** Open a song riff in the riff editor. */
   onEdit: (riffId: string) => void;
   /** Write a brand-new riff for this song. */
   onCreate: () => void;
 }) {
-  const library = useRiffs();
+  const mine = useRiffs();
+  const shared = useSharedRiffs();
+  const library = [...(mine ?? []), ...(shared ?? [])];
   const [picking, setPicking] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
 
@@ -50,6 +55,16 @@ export function SongRiffsCard({
                 {r.bars.length === 1 ? '' : 's'}
               </span>
             </span>
+            <button
+              type="button"
+              className="btn-ghost p-2"
+              title="Practise this riff"
+              aria-label="Practise riff"
+              onClick={() => onPractise(r.id)}
+              disabled={!r.notes.length}
+            >
+              <Play size={15} />
+            </button>
             <button type="button" className="btn-ghost p-2" title="Edit riff" aria-label="Edit riff" onClick={() => onEdit(r.id)}>
               <Pencil size={15} />
             </button>
@@ -92,13 +107,13 @@ export function SongRiffsCard({
           type="button"
           className="btn-secondary"
           onClick={() => setPicking((v) => !v)}
-          disabled={!library?.length}
-          title={library?.length ? 'Copy one of your riffs into this song' : 'Write riffs in Tools → Drills & Skills → Riffs'}
+          disabled={!library.length}
+          title={library.length ? 'Copy one of your riffs (or a shared one) into this song' : 'Write riffs in Tools → Drills & Skills → Riffs'}
         >
-          <Library size={15} /> From My riffs
+          <Library size={15} /> From riff library
         </button>
       </div>
-      {picking && library && (
+      {picking && (
         <div className="flex flex-wrap gap-1.5">
           {library.map((r) => (
             <button
@@ -110,6 +125,7 @@ export function SongRiffsCard({
                 setPicking(false);
               }}
             >
+              {r.shared && <Users size={11} className="mr-1 inline" />}
               {r.name}
             </button>
           ))}

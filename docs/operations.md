@@ -28,7 +28,10 @@ accounts and don't "reset" state by deleting rows.
   that order**, before those features work; until then no shared songs show).
   Don't re-run 0007 after 0008. **`0009_riffs.sql`** (the personal riff library,
   Drills & Skills → Riffs) must be run before signed-in users can save riffs;
-  guests and riffs inside songs work without it. Add the next number for any change.
+  guests and riffs inside songs work without it. Then **`0010_shared_riffs.sql`**
+  (admins sharing riffs with everyone); until it runs, the Shared riffs list
+  logs `column riffs.shared does not exist` and stays empty, and saving a
+  signed-in riff fails. Add the next number for any change.
 - Migrations must be **additive and idempotent** (`if not exists`,
   `create or replace`, guarded `alter`s) and are run by hand in the `ttn-chords`
   SQL editor. Flag anything that drops or rewrites data before running it.

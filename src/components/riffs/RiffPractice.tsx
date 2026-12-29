@@ -1,0 +1,340 @@
+// Practising a riff — shared by Drills & Skills → Riffs (my and shared riffs)
+// and a song's own riffs. The riff shows two ways at once, both following the
+// playback: as TAB (current step highlighted, notes lit as they sound) and on
+// the FRETBOARD (the exact string + fret of each note lit as if pressed).
+//
+// A metronome counts in; the riff plays at any tempo, once or looping. A loop
+// can cover just some of the bars (the rest of the tab fades), with an
+// optional bar of rest — click only — between repeats. Turn the riff's own
+// sound off to play along to just the click.
+
+import { useMemo, useState, type ReactNode } from 'react';
+import { Play, Square } from 'lucide-react';
+import { TabView } from './TabView';
+import { RiffFretboard, riffFretWindow } from './RiffFretboard';
+import { useRiffPlayer } from './useRiffPlayer';
+import { Field, Segmented, selectClass } from '@/components/tools/FretboardSetup';
+import { TempoInput } from '@/components/inputs/TempoInput';
+import { saveSettings, useSettings } from '@/db/repo';
+import { DEFAULT_FRETBOARD, FRET_COUNT_OPTIONS, visibleFrets } from '@/lib/fretboard';
+import { DEFAULT_METRONOME, clampTempo } from '@/lib/metronome';
+import { DEFAULT_RIFF_PRACTICE, DEFAULT_RIFF_TEMPO, fretRange, riffSteps } from '@/lib/riff';
+import type { Riff, RiffPracticeSettings } from '@/types';
+
+const SPEED_CHIPS = [50, 75, 100];
+
+export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }) {
+  const settings = useSettings();
+  const prefs: RiffPracticeSettings = { ...DEFAULT_RIFF_PRACTICE, ...settings?.riffPractice };
+  const fb = { ...DEFAULT_FRETBOARD, ...settings?.fretboard };
+  const metroPrefs = { ...DEFAULT_METRONOME, ...settings?.metronome };
+  const save = (patch: Partial<RiffPracticeSettings>) =>
+    void saveSettings({ riffPractice: { ...prefs, ...patch } });
+
+  // Tempo: remembered as a % of the riff's own tempo, so a slowed-down
+  // practice speed carries over from riff to riff.
+  const baseTempo = riff.tempo ?? DEFAULT_RIFF_TEMPO;
+  const tempo = clampTempo(Math.round((baseTempo * prefs.speed) / 100));
+  const setTempo = (bpm: number) =>
+    save({ speed: Math.max(10, Math.round((clampTempo(bpm) / baseTempo) * 100)) });
+
+  // Which bars to practise (this session only; the riff decides how many).
+  const lastBar = riff.bars.length - 1;
+  const [range, setRange] = useState<{ from: number; to: number }>({ from: 0, to: lastBar });
+  const from = Math.min(range.from, lastBar);
+  const to = Math.max(from, Math.min(range.to, lastBar));
+  const partial = from > 0 || to < lastBar;
+
+  const player = useRiffPlayer({
+    riff,
+    tempo,
+    countInBars: prefs.countInBars,
+    loop: prefs.loop,
+    fromBar: from,
+    toBar: to,
+    restBar: !!prefs.restBar,
+    click: prefs.click,
+    sound: prefs.sound,
+    clickSound: metroPrefs.sound,
+    volume: metroPrefs.volume,
+  });
+  const playing = player.playing;
+
+  // Steps covered by the practised bars, for fading the rest of the tab.
+  const steps = useMemo(() => riffSteps(riff), [riff]);
+  const region = partial
+    ? {
+        from: steps.findIndex((s) => s.bar === from),
+        to: steps.findIndex((s) => s.bar === to + 1) === -1 ? steps.length : steps.findIndex((s) => s.bar === to + 1),
+      }
+    : null;
+
+  // The neck: wide enough for every note in the riff, starting near the lowest.
+  const fr = useMemo(() => fretRange(riff), [riff]);
+  const count = Math.max(fb.fretCount, fr ? fr.max - fr.min + 2 : 0);
+  const frets = useMemo(() => visibleFrets(riffFretWindow(fr, count), Math.min(count, 24)), [fr, count]);
+
+  const view = player.view;
+  const beat = playing ? player.pulse?.beat ?? null : null;
+  const barLabel = (b: number) => `Bar ${b + 1}`;
+  const rangeText = from === to ? `bar ${from + 1}` : `bars ${from + 1}–${to + 1}`;
+
+  let status: ReactNode;
+  if (!riff.notes.length) status = 'This riff has no notes yet.';
+  else if (!playing || !view)
+    status = (
+      <>
+        Ready at <b>{tempo} BPM</b>
+        {partial && <> · {rangeText}</>}. Press Play to begin.
+      </>
+    );
+  else if (view.phase === 'countIn' || view.phase === 'rest')
+    status = (
+      <>
+        <span className="mr-2 inline-block min-w-[1.5ch] text-2xl font-bold tabular-nums text-accent">
+          {view.countdown}
+        </span>
+        {view.phase === 'rest' ? 'Rest — again in…' : 'Get ready…'}
+      </>
+    );
+  else
+    status = (
+      <>
+        Playing at <b>{tempo} BPM</b>
+        {prefs.loop && view.pass > 0 && <span className="text-ink-500"> · pass {view.pass + 1}</span>}
+      </>
+    );
+
+  const playButton = (className: string, iconOnly = false) => (
+    <button
+      type="button"
+      className={['btn-primary', className].join(' ')}
+      disabled={!playing && !riff.notes.length}
+      onClick={playing ? player.stop : player.start}
+      aria-label={playing ? 'Stop' : 'Play'}
+      title={playing ? 'Stop' : 'Play'}
+    >
+      {playing ? <Square size={iconOnly ? 16 : 18} /> : <Play size={iconOnly ? 16 : 18} />}
+      {!iconOnly && (playing ? 'Stop' : 'Play')}
+    </button>
+  );
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      {header}
+
+      {/* Status + beat lights */}
+      <div className="flex min-h-[2.5rem] items-center justify-between gap-3 px-1">
+        <p className="min-w-0 flex-1 text-sm" role="status">
+          {status}
+        </p>
+        <div className="flex shrink-0 gap-1.5" aria-hidden>
+          {Array.from({ length: riff.timeSignature.beats }, (_, b) => (
+            <span
+              key={b}
+              className={[
+                'h-3 w-3 rounded-full transition-colors duration-75',
+                beat === b
+                  ? b === 0
+                    ? 'bg-accent'
+                    : 'bg-ink-500 dark:bg-ink-300'
+                  : 'bg-ink-200 dark:bg-ink-800',
+              ].join(' ')}
+            />
+          ))}
+        </div>
+        {playButton('h-9 w-9 shrink-0 p-0', true)}
+      </div>
+
+      <div className="card p-2">
+        <TabView
+          riff={riff}
+          currentStep={view?.phase === 'play' ? view.step : null}
+          lit={player.lit}
+          region={region}
+          follow
+          preferFlats={fb.preferFlats}
+        />
+      </div>
+
+      <RiffFretboard instrument={riff.instrument} frets={frets} activePositions={player.positions} />
+
+      {/* Tempo + play */}
+      <div className="card space-y-3 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-ink-500 dark:text-ink-400">BPM</span>
+          <TempoInput
+            value={tempo}
+            onChange={setTempo}
+            step={5}
+            className="rounded-lg border border-ink-300 px-1 dark:border-ink-700"
+            numberClassName="h-9 min-w-[3rem] text-center text-base font-semibold tabular-nums"
+            buttonClassName="rounded-md p-1.5 hover:bg-ink-200 dark:hover:bg-ink-700"
+          />
+          <div className="flex gap-1">
+            {SPEED_CHIPS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={prefs.speed === p ? 'chip chip-active' : 'chip'}
+                onClick={() => save({ speed: p })}
+                title={`${p}% of the riff's ${baseTempo} BPM`}
+              >
+                {p}%
+              </button>
+            ))}
+          </div>
+          {playButton('ml-auto h-11 min-w-[7.5rem] gap-2 text-base')}
+        </div>
+      </div>
+
+      {/* Loop + options */}
+      <div className="card space-y-3 p-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Segmented
+            label="Repeat"
+            value={prefs.loop}
+            onChange={(loop) => save({ loop })}
+            options={[
+              { value: false, label: 'Once', title: 'Play it once' },
+              { value: true, label: 'Loop', title: 'Loop until stopped' },
+            ]}
+          />
+          <Field label="Count-in">
+            <select
+              className={selectClass}
+              value={prefs.countInBars}
+              disabled={playing}
+              onChange={(e) => save({ countInBars: Number(e.target.value) })}
+            >
+              {[0, 1, 2].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? 'None' : n === 1 ? '1 bar' : `${n} bars`}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {riff.bars.length > 1 && (
+            <>
+              <Field label="From">
+                <select
+                  className={selectClass}
+                  value={from}
+                  disabled={playing}
+                  onChange={(e) => {
+                    const f = Number(e.target.value);
+                    setRange({ from: f, to: Math.max(f, to) });
+                  }}
+                >
+                  {riff.bars.map((_, i) => (
+                    <option key={i} value={i}>
+                      {barLabel(i)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="To">
+                <select
+                  className={selectClass}
+                  value={to}
+                  disabled={playing}
+                  onChange={(e) => {
+                    const t = Number(e.target.value);
+                    setRange({ from: Math.min(from, t), to: t });
+                  }}
+                >
+                  {riff.bars.map((_, i) => (
+                    <option key={i} value={i}>
+                      {barLabel(i)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
+        </div>
+        {partial && (
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-500">
+            <span>
+              Practising {rangeText} of {riff.bars.length}.
+            </span>
+            <button
+              type="button"
+              className="chip"
+              disabled={playing}
+              onClick={() => setRange({ from: 0, to: lastBar })}
+            >
+              Whole riff
+            </button>
+          </div>
+        )}
+        {prefs.loop && (
+          <Toggle
+            label="Rest bar between repeats"
+            hint="One bar of just the click before each repeat."
+            checked={!!prefs.restBar}
+            disabled={playing}
+            onChange={(restBar) => save({ restBar })}
+          />
+        )}
+        <Toggle
+          label="Play the riff"
+          hint="Off: just the click, so you play the notes."
+          checked={prefs.sound}
+          onChange={(sound) => save({ sound })}
+        />
+        <Toggle
+          label="Metronome click"
+          hint="The count-in and rest bars always click."
+          checked={prefs.click}
+          onChange={(click) => save({ click })}
+        />
+        <Field label="Frets shown" className="max-w-[10rem]">
+          <select
+            className={selectClass}
+            value={fb.fretCount}
+            onChange={(e) => void saveSettings({ fretboard: { ...fb, fretCount: Number(e.target.value) } })}
+          >
+            {FRET_COUNT_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+function Toggle({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label
+      className={['flex items-center justify-between gap-3', disabled ? 'opacity-50' : 'cursor-pointer'].join(' ')}
+    >
+      <span className="text-sm">
+        {label}
+        {hint && <span className="block text-xs text-ink-500 dark:text-ink-400">{hint}</span>}
+      </span>
+      <input
+        type="checkbox"
+        className="h-5 w-5 shrink-0 accent-accent"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </label>
+  );
+}

@@ -39,6 +39,7 @@ export {
   updateSetlist,
   deleteSetlist,
   useRiffs,
+  useSharedRiffs,
   useRiff,
   createRiff,
   updateRiff,

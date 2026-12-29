@@ -158,6 +158,13 @@ export function riffStrings(instrument: RiffInstrument): number[] {
   return getFretboardInstrument(instrument).strings;
 }
 
+/** "Guitar (EADGBE) · 2 bars · 4/4" */
+export function riffSubtitle(riff: Riff): string {
+  return `${getFretboardInstrument(riff.instrument).label} · ${riff.bars.length} bar${
+    riff.bars.length === 1 ? '' : 's'
+  } · ${riff.timeSignature.beats}/${riff.timeSignature.unit}`;
+}
+
 // ───────── Creating / normalizing ─────────
 
 export const DEFAULT_RIFF_TEMPO = 80;
@@ -210,6 +217,7 @@ export function normalizeRiff(raw: unknown): Riff {
     notes: sortNotes(notes),
     tempo: r.tempo,
     description: r.description,
+    ...(r.shared ? { shared: true } : {}),
     createdAt: r.createdAt ?? Date.now(),
     updatedAt: r.updatedAt ?? Date.now(),
   };
@@ -352,7 +360,10 @@ export function shiftFrets(riff: Riff, delta: number): Riff | null {
  *  into a song, or saving a song's riff to the library. */
 export function copyRiff(riff: Riff, id: string, patch: Partial<Riff> = {}): Riff {
   const now = Date.now();
-  return { ...structuredCloneRiff(riff), id, createdAt: now, updatedAt: now, ...patch };
+  const copy: Riff = { ...structuredCloneRiff(riff), id, createdAt: now, updatedAt: now, ...patch };
+  // A copy is the copier's own: never born shared.
+  if (!patch.shared) delete copy.shared;
+  return copy;
 }
 
 function structuredCloneRiff(riff: Riff): Riff {
@@ -521,31 +532,73 @@ export const DEFAULT_RIFF_PRACTICE: RiffPracticeSettings = {
 export type RiffPracticePlan = {
   /** Count-in, in beats. */
   countIn: number;
-  /** One pass of the riff, in beats. */
+  /** Where the practised stretch starts / its length, in riff beats. */
+  start: number;
   length: number;
+  /** Rest between repeats (beats; only when looping). */
+  gap: number;
   loop: boolean;
 };
 
-export function practicePlan(riff: Riff, countInBars: number, loop: boolean): RiffPracticePlan {
+export type RiffPracticeOptions = {
+  countInBars: number;
+  loop: boolean;
+  /** First / last bar to practise (0-based, inclusive). Default: the whole riff. */
+  fromBar?: number;
+  toBar?: number;
+  /** When looping, one bar of rest between repeats. */
+  restBar?: boolean;
+};
+
+export function practicePlan(riff: Riff, opts: RiffPracticeOptions): RiffPracticePlan {
+  const last = riff.bars.length - 1;
+  const from = Math.max(0, Math.min(last, Math.round(opts.fromBar ?? 0)));
+  const to = Math.max(from, Math.min(last, Math.round(opts.toBar ?? last)));
+  const bar = num(barLength(riff.timeSignature));
+  const start = num(barStart(riff, from));
   return {
-    countIn: Math.max(0, Math.round(countInBars)) * num(barLength(riff.timeSignature)),
-    length: riffLength(riff),
-    loop,
+    countIn: Math.max(0, Math.round(opts.countInBars)) * bar,
+    start,
+    length: num(barStart(riff, to + 1)) - start,
+    gap: opts.loop && opts.restBar ? bar : 0,
+    loop: opts.loop,
   };
 }
 
-/** Where a transport position falls: in the count-in, inside the riff (beat +
- *  pass number), or done. */
-export function practiceStateAt(
-  plan: RiffPracticePlan,
-  pos: number,
-): { phase: 'countIn'; countdown: number } | { phase: 'play'; beat: number; pass: number } | { phase: 'done' } {
+/** Transport position of the `pass`-th repeat's start. */
+export function passStart(plan: RiffPracticePlan, pass: number): number {
+  return plan.countIn + pass * (plan.length + plan.gap);
+}
+
+export type PracticeState =
+  | { phase: 'countIn'; countdown: number }
+  /** `beat` is in riff beats (so it can index the riff's own steps). */
+  | { phase: 'play'; beat: number; pass: number }
+  | { phase: 'rest'; countdown: number; pass: number }
+  | { phase: 'done' };
+
+/** Where a transport position falls: count-in, playing (riff beat + pass),
+ *  resting between repeats, or done. */
+export function practiceStateAt(plan: RiffPracticePlan, pos: number): PracticeState {
   if (pos < plan.countIn) {
     return { phase: 'countIn', countdown: Math.ceil(plan.countIn - pos - EPS) };
   }
-  const t = pos - plan.countIn;
   if (plan.length <= 0) return { phase: 'done' };
-  const pass = Math.floor(t / plan.length);
+  const cycle = plan.length + plan.gap;
+  const t = pos - plan.countIn;
+  const pass = Math.floor(t / cycle);
   if (!plan.loop && pass >= 1) return { phase: 'done' };
-  return { phase: 'play', beat: t - pass * plan.length, pass };
+  const within = t - pass * cycle;
+  if (within >= plan.length) {
+    return { phase: 'rest', countdown: Math.ceil(cycle - within - EPS), pass };
+  }
+  return { phase: 'play', beat: plan.start + within, pass };
+}
+
+/** The sounds inside the practised stretch, cut off at its end. */
+export function regionSounds(sounds: RiffSound[], plan: RiffPracticePlan): RiffSound[] {
+  const end = plan.start + plan.length;
+  return sounds
+    .filter((s) => s.start >= plan.start - EPS && s.start < end - EPS)
+    .map((s) => (s.start + s.dur > end ? { ...s, dur: Math.max(0.05, end - s.start) } : s));
 }

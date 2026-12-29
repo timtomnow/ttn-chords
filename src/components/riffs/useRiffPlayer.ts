@@ -10,8 +10,10 @@ import { useMetronome } from '@/components/tools/useMetronome';
 import { FretboardSynth } from '@/lib/fretboardAudio';
 import { soundTone } from './songPlayback';
 import {
+  passStart,
   practicePlan,
   practiceStateAt,
+  regionSounds,
   riffSounds,
   riffSteps,
   soundingAt,
@@ -22,7 +24,7 @@ import {
 import type { MetronomeSound, Riff } from '@/types';
 
 export type RiffPlayerView = {
-  phase: 'countIn' | 'play';
+  phase: 'countIn' | 'play' | 'rest';
   countdown: number;
   pass: number;
   step: number;
@@ -48,6 +50,11 @@ export type RiffPlayerOptions = {
   tempo: number;
   countInBars: number;
   loop: boolean;
+  /** Bars to practise (0-based, inclusive); default the whole riff. */
+  fromBar?: number;
+  toBar?: number;
+  /** When looping, a bar of rest between repeats. */
+  restBar?: boolean;
   click: boolean;
   sound: boolean;
   clickSound?: MetronomeSound;
@@ -93,7 +100,7 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
       while (sounds.length) {
         if (!plan.loop && pass >= 1) break;
         const s = sounds[idx];
-        const t = timeAtBeat(plan.countIn + pass * plan.length + s.start);
+        const t = timeAtBeat(passStart(plan, pass) + s.start - plan.start);
         if (t > horizon) break;
         if (soundRef.current) {
           const spb = 60 / tempoRef.current;
@@ -123,6 +130,8 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
       let next: RiffPlayerView;
       if (st.phase === 'countIn') {
         next = { phase: 'countIn', countdown: st.countdown, pass: 0, step: -1, lit: [], positions: [] };
+      } else if (st.phase === 'rest') {
+        next = { phase: 'rest', countdown: st.countdown, pass: st.pass, step: -1, lit: [], positions: [] };
       } else {
         const on = soundingAt(sounds, st.beat).filter((s) => !s.dead);
         next = {
@@ -138,7 +147,8 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
         last = next;
         setView(next);
       }
-      setInCountIn(pos < plan.countIn - 0.75);
+      // The count-in (and a rest bar) always click, so you can find the beat.
+      setInCountIn(pos < plan.countIn - 0.75 || practiceStateAt(plan, pos + 0.75).phase === 'rest');
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -152,8 +162,14 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
   }, [playing, getContext, getPosition, timeAtBeat, stopMetro]);
 
   const start = () => {
-    const plan = practicePlan(riff, countInBars, loop);
-    planRef.current = { plan, sounds: riffSounds(riff), riff };
+    const plan = practicePlan(riff, {
+      countInBars,
+      loop,
+      fromBar: opts.fromBar,
+      toBar: opts.toBar,
+      restBar: opts.restBar,
+    });
+    planRef.current = { plan, sounds: regionSounds(riffSounds(riff), plan), riff };
     setInCountIn(plan.countIn > 0);
     setView(null);
     metro.start();

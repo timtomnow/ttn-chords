@@ -163,6 +163,7 @@ export type Database = {
           user_id: string;
           title: string;
           content: Json;
+          shared: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -171,12 +172,14 @@ export type Database = {
           user_id: string;
           title: string;
           content?: Json;
+          shared?: boolean;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           title?: string;
           content?: Json;
+          shared?: boolean;
           updated_at?: string;
         };
         Relationships: [];

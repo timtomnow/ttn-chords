@@ -810,6 +810,7 @@ function PrompterView({
 
       {stripNow && (
         <RiffNowStrip
+          songId={song.id}
           now={stripNow}
           transpose={transpose + stripNow.cue.riff.transpose}
           preferFlats={preferFlats}

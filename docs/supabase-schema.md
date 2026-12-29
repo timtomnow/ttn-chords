@@ -443,6 +443,12 @@ create table public.riffs (               -- JSON aggregate, like setlists
 Riffs used in a song are copied into that song's `content` (`Song.riffs`), so
 songs never depend on a `riffs` row and shared songs carry their riffs.
 
+**Shared riffs (migration 0010):** `shared boolean not null default false`. A
+`before insert or update` trigger (`guard_riff_shared`) rejects any change to
+`shared` by a non-admin. Policies (replacing `riffs_own`): `riffs_select` —
+`shared or user_id = auth.uid() or is_admin()` (anon included);
+`riffs_write` — `user_id = auth.uid() or is_admin()`.
+
 ## Storefront read helpers (SECURITY DEFINER RPCs)
 
 So logged-out / non-entitled visitors can see a useful catalogue without the

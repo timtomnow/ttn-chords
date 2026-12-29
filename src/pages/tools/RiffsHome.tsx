@@ -1,27 +1,38 @@
-// Drills & Skills → Riffs: the personal riff library. Create, edit, duplicate,
-// delete, and open one to practise it. Riffs live in the cloud (or locally for
-// guests) and can be dropped into songs from the song editor.
+// Drills & Skills → Riffs: my riff library plus the riffs shared with
+// everyone. Create, edit, duplicate, delete, and open one to practise it.
+// Admins can share a riff with everyone (or write one that's shared from the
+// start); everyone else can practise a shared riff or copy it to their own.
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Copy, Guitar, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Copy, Guitar, Pencil, Play, Plus, Trash2, Users } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TabView } from '@/components/riffs/TabView';
 import { BackToTools } from './DrillsHome';
-import { createRiff, deleteRiff, saveRiffToLibrary, useRiffs } from '@/db/repo';
-import { getFretboardInstrument } from '@/lib/fretboard';
+import {
+  createRiff,
+  deleteRiff,
+  saveRiffToLibrary,
+  updateRiff,
+  useRiffs,
+  useSharedRiffs,
+} from '@/db/repo';
+import { useAuth } from '@/auth/AuthProvider';
+import { riffSubtitle } from '@/lib/riff';
 import type { Riff } from '@/types';
 
 export function RiffsHome() {
   const riffs = useRiffs();
+  const shared = useSharedRiffs();
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 
-  async function onNew() {
+  async function onNew(asShared = false) {
     setBusy(true);
     try {
-      const id = await createRiff();
+      const id = await createRiff(asShared ? { shared: true, name: 'New shared riff' } : {});
       navigate(`${id}/edit`);
     } catch (err) {
       alert(`Couldn't create a riff: ${String(err)}`);
@@ -30,10 +41,17 @@ export function RiffsHome() {
     }
   }
 
-  const newButton = (
-    <button type="button" className="btn-primary" onClick={onNew} disabled={busy}>
-      <Plus size={16} /> New riff
-    </button>
+  const newButtons = (
+    <>
+      {isAdmin && (
+        <button type="button" className="btn-secondary" onClick={() => void onNew(true)} disabled={busy}>
+          <Users size={16} /> New shared riff
+        </button>
+      )}
+      <button type="button" className="btn-primary" onClick={() => void onNew()} disabled={busy}>
+        <Plus size={16} /> New riff
+      </button>
+    </>
   );
 
   return (
@@ -42,63 +60,103 @@ export function RiffsHome() {
       <PageHeader
         title="Riffs"
         subtitle="Write short tabs, then practise them with the fretboard and a metronome."
-        actions={riffs?.length ? newButton : undefined}
       />
+      <div className="mb-3 flex flex-wrap justify-end gap-2">{newButtons}</div>
+
       {riffs === undefined ? (
         <p className="text-sm text-ink-500">Loading…</p>
-      ) : riffs.length === 0 ? (
-        <EmptyState
-          icon={Guitar}
-          title="No riffs yet"
-          description="Pick an instrument, set the bars and rhythm, then tap in the frets — hammer-ons, pull-offs, slides and bends included."
-          action={newButton}
-        />
       ) : (
-        <div className="space-y-3">
-          {riffs.map((r) => (
-            <RiffCard key={r.id} riff={r} />
+        <section className="space-y-3">
+          <h2 className="label">My riffs</h2>
+          {riffs.length === 0 ? (
+            <EmptyState
+              icon={Guitar}
+              title="No riffs of your own yet"
+              description="Pick an instrument, set the bars and rhythm, then tap in the frets — hammer-ons, pull-offs, slides and bends included."
+            />
+          ) : (
+            riffs.map((r) => <RiffCard key={r.id} riff={r} mine isAdmin={isAdmin} />)
+          )}
+        </section>
+      )}
+
+      {!!shared?.length && (
+        <section className="mt-8 space-y-3">
+          <h2 className="label">Shared riffs</h2>
+          <p className="-mt-1 text-xs text-ink-500 dark:text-ink-400">
+            From your teacher — practise them, or copy one to My riffs to change it.
+          </p>
+          {shared.map((r) => (
+            <RiffCard key={r.id} riff={r} mine={false} isAdmin={isAdmin} />
           ))}
-        </div>
+        </section>
       )}
     </div>
   );
 }
 
-function RiffCard({ riff }: { riff: Riff }) {
+function RiffCard({ riff, mine, isAdmin }: { riff: Riff; mine: boolean; isAdmin: boolean }) {
   const navigate = useNavigate();
+  const [copied, setCopied] = useState(false);
+  const canEdit = mine || isAdmin;
   return (
     <div className="card space-y-2 p-3">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <Link to={riff.id} className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{riff.name || 'Untitled riff'}</span>
+          <span className="flex items-center gap-1.5 truncate font-medium">
+            {riff.name || 'Untitled riff'}
+            {riff.shared && mine && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                <Users size={10} /> Shared
+              </span>
+            )}
+          </span>
           <span className="block text-xs text-ink-500 dark:text-ink-400">
-            {getFretboardInstrument(riff.instrument).label} · {riff.bars.length} bar
-            {riff.bars.length === 1 ? '' : 's'} · {riff.timeSignature.beats}/{riff.timeSignature.unit}
+            {riffSubtitle(riff)}
             {riff.tempo ? ` · ${riff.tempo} BPM` : ''}
           </span>
         </Link>
+        {isAdmin && mine && (
+          <button
+            type="button"
+            className={['btn-ghost p-2', riff.shared ? 'text-accent' : ''].join(' ')}
+            title={riff.shared ? 'Shared with everyone — tap to stop sharing' : 'Share with everyone'}
+            aria-label={riff.shared ? 'Stop sharing' : 'Share with everyone'}
+            aria-pressed={!!riff.shared}
+            onClick={() => void updateRiff({ ...riff, shared: riff.shared ? undefined : true })}
+          >
+            <Users size={16} />
+          </button>
+        )}
         <button
           type="button"
           className="btn-ghost p-2"
-          title="Duplicate"
-          aria-label="Duplicate"
-          onClick={() => void saveRiffToLibrary(riff, `${riff.name} (copy)`)}
-        >
-          <Copy size={16} />
-        </button>
-        <button
-          type="button"
-          className="btn-ghost p-2 text-red-600"
-          title="Delete"
-          aria-label="Delete"
-          onClick={() => {
-            if (confirm(`Delete “${riff.name}”? Songs that use it keep their own copy.`)) {
-              void deleteRiff(riff.id);
-            }
+          title={mine ? 'Duplicate' : 'Copy to My riffs'}
+          aria-label={mine ? 'Duplicate' : 'Copy to My riffs'}
+          disabled={copied}
+          onClick={async () => {
+            await saveRiffToLibrary(riff, mine ? `${riff.name} (copy)` : undefined);
+            if (!mine) setCopied(true);
           }}
         >
-          <Trash2 size={16} />
+          {copied ? <span className="text-xs text-accent">Copied</span> : <Copy size={16} />}
         </button>
+        {canEdit && (
+          <button
+            type="button"
+            className="btn-ghost p-2 text-red-600"
+            title="Delete"
+            aria-label="Delete"
+            onClick={() => {
+              const extra = riff.shared ? ' It is shared — everyone loses it.' : '';
+              if (confirm(`Delete “${riff.name}”?${extra} Songs that use it keep their own copy.`)) {
+                void deleteRiff(riff.id);
+              }
+            }}
+          >
+            <Trash2 size={16} />
+          </button>
+        )}
       </div>
       {riff.notes.length > 0 && (
         <Link to={riff.id} className="block">
@@ -106,9 +164,11 @@ function RiffCard({ riff }: { riff: Riff }) {
         </Link>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn-secondary h-9 px-3" onClick={() => navigate(`${riff.id}/edit`)}>
-          <Pencil size={15} /> Edit
-        </button>
+        {canEdit && (
+          <button type="button" className="btn-secondary h-9 px-3" onClick={() => navigate(`${riff.id}/edit`)}>
+            <Pencil size={15} /> Edit
+          </button>
+        )}
         <button type="button" className="btn-primary h-9 px-3" onClick={() => navigate(riff.id)}>
           <Play size={15} /> Practise
         </button>
