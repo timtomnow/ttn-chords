@@ -18,7 +18,7 @@ import { TempoInput } from '@/components/inputs/TempoInput';
 import { saveSettings, useSettings } from '@/db/repo';
 import { DEFAULT_FRETBOARD, FRET_COUNT_OPTIONS, visibleFrets } from '@/lib/fretboard';
 import { DEFAULT_METRONOME, clampTempo } from '@/lib/metronome';
-import { DEFAULT_RIFF_PRACTICE, DEFAULT_RIFF_TEMPO, fretRange, riffSteps } from '@/lib/riff';
+import { DEFAULT_RIFF_PRACTICE, DEFAULT_RIFF_TEMPO, barStart, fretRange, num, riffSteps } from '@/lib/riff';
 import type { Riff, RiffPracticeSettings } from '@/types';
 
 const SPEED_CHIPS = [50, 75, 100];
@@ -68,6 +68,17 @@ export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }
         to: steps.findIndex((s) => s.bar === to + 1) === -1 ? steps.length : steps.findIndex((s) => s.bar === to + 1),
       }
     : null;
+
+  // Positions the practised bars use, shaded on the neck.
+  const used = useMemo(() => {
+    const startBeat = num(barStart(riff, from));
+    const endBeat = num(barStart(riff, to + 1));
+    return new Set(
+      riff.notes
+        .filter((n) => !n.dead && num(n.beat) >= startBeat - 1e-6 && num(n.beat) < endBeat - 1e-6)
+        .map((n) => `${n.string}:${n.fret}`),
+    );
+  }, [riff, from, to]);
 
   // The neck: wide enough for every note in the riff, starting near the lowest.
   const fr = useMemo(() => fretRange(riff), [riff]);
@@ -157,7 +168,13 @@ export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }
         />
       </div>
 
-      <RiffFretboard instrument={riff.instrument} frets={frets} activePositions={player.positions} />
+      <RiffFretboard
+        instrument={riff.instrument}
+        frets={frets}
+        activePositions={player.positions}
+        usedPositions={used}
+        showNames={prefs.showNames !== false}
+      />
 
       {/* Tempo + play */}
       <div className="card space-y-3 p-3">
@@ -282,6 +299,12 @@ export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }
           hint="Off: just the click, so you play the notes."
           checked={prefs.sound}
           onChange={(sound) => save({ sound })}
+        />
+        <Toggle
+          label="Show note names"
+          hint="Names on the shaded frets the riff uses."
+          checked={prefs.showNames !== false}
+          onChange={(showNames) => save({ showNames })}
         />
         <Toggle
           label="Metronome click"

@@ -15,11 +15,17 @@ export function RiffFretboard({
   instrument,
   frets,
   activePositions,
+  usedPositions,
+  showNames,
   onPick,
 }: {
+  /** Override the Fretboard tool's note-names preference. */
+  showNames?: boolean;
   instrument: RiffInstrument;
   frets: number[];
   activePositions?: ReadonlySet<string>;
+  /** Every position the riff plays, shaded (the rest of the neck fades). */
+  usedPositions?: ReadonlySet<string>;
   /** A tap on a position (the editor enters it as a note). */
   onPick?: (string: number, fret: number) => void;
 }) {
@@ -35,11 +41,12 @@ export function RiffFretboard({
       orientation={fb.orientation}
       hand={fb.hand}
       preferFlats={fb.preferFlats}
-      showNames={fb.showNames}
+      showNames={showNames ?? fb.showNames}
       root={null}
       steps={[]}
       picking={false}
       activePositions={activePositions}
+      usedPositions={usedPositions}
       onPress={(pointerId, midi, string, fret) => {
         (synth.current ??= new FretboardSynth()).noteOn(pointerId, midi);
         onPick?.(string, fret);

@@ -43,6 +43,9 @@ export type FretboardProps = {
    *  physical order) — a riff lights the one place it's played, not every
    *  position of that pitch. */
   activePositions?: ReadonlySet<string>;
+  /** Positions a piece uses, `${string}:${fret}` — shaded so they stand out,
+   *  with every other position faded (a riff's practice view). */
+  usedPositions?: ReadonlySet<string>;
   /** MIDI note to get ready for: blinks gently on every position of that pitch. */
   cue?: number | null;
   /** Exact-pitch marks (MIDI → mark) that override the scale colouring — the
@@ -122,17 +125,19 @@ export function Fretboard(props: FretboardProps) {
         ? null
         : degreeOf(pc, props.root, props.steps);
     const muted = !!shape && fret === 0 && shape[si] === null;
-    const plain = props.root === null && !props.marks && !shape;
+    const key = `${si}:${fret}`;
+    const hasUsed = !!props.usedPositions;
+    const used = hasUsed && props.usedPositions!.has(key);
+    const plain = props.root === null && !props.marks && !shape && !hasUsed;
     const lit = degree !== null || (!!mark && mark !== 'selected');
     const isRoot = degree === 0 || mark === 'root' || mark === 'correct';
     const isSelected = mark === 'selected';
     const markColor = mark && mark !== 'selected' ? MARK_COLORS[mark] : null;
-    const key = `${si}:${fret}`;
     const isPressed =
       pressed.has(key) || !!props.active?.has(midi) || !!props.activePositions?.has(key);
     const isCue = props.cue === midi && !isPressed;
     const name = noteName(pc, props.preferFlats);
-    const showName = props.showNames && (plain || lit || isSelected);
+    const showName = props.showNames && (plain || lit || isSelected || used);
     const open = fret === 0;
     const thick = stringPx(strings[si]);
 
@@ -170,7 +175,7 @@ export function Fretboard(props: FretboardProps) {
           'relative flex touch-manipulation select-none items-center justify-center outline-none [-webkit-touch-callout:none]',
           'focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
           portrait ? 'h-12' : 'h-11',
-          open ? '' : 'bg-stone-800',
+          open ? (used ? 'bg-accent/15' : '') : used ? 'bg-stone-700' : 'bg-stone-800',
           isPressed ? 'bg-stone-600' : '',
           wire,
         ].join(' ')}
@@ -192,12 +197,18 @@ export function Fretboard(props: FretboardProps) {
               ? 'h-9 w-9 text-white shadow'
               : muted
                 ? 'h-6 w-6 text-sm text-stone-300'
-                : showName
+                : showName || used
                   ? 'h-8 w-8'
                   : 'h-3.5 w-3.5',
             isSelected ? 'bg-accent text-accent-fg ring-[3px] ring-white ring-offset-2 ring-offset-black' : '',
-            !lit && !isSelected && showName && !muted ? 'bg-stone-100 text-stone-800' : '',
-            !lit && !isSelected && !showName && !muted
+            // A position the piece uses: accent-tinted until it's played, then solid.
+            used && !lit && !isSelected
+              ? isPressed
+                ? 'bg-accent text-accent-fg'
+                : 'bg-accent/35 text-white ring-2 ring-accent'
+              : '',
+            !used && !lit && !isSelected && showName && !muted ? 'bg-stone-100 text-stone-800' : '',
+            !used && !lit && !isSelected && !showName && !muted
               ? plain
                 ? 'bg-stone-100/40'
                 : 'bg-stone-500/30'

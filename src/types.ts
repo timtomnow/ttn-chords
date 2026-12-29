@@ -732,6 +732,8 @@ export type RiffPracticeSettings = {
   speed: number;
   /** When looping, one bar of rest (click only) between repeats. */
   restBar?: boolean;
+  /** Note names on the fretboard's shaded (used) positions. Absent = on. */
+  showNames?: boolean;
 };
 
 // ─────────────────────────────────────────────────────────────────────────

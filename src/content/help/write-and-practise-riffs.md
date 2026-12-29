@@ -62,6 +62,10 @@ Put the cursor on a note to see its techniques:
    each note lights up on the fretboard at the exact string and fret to play.
 7. Turn off **Play the riff** to hear only the click while you play the notes.
 
+The fretboard shades every fret the riff uses (just the chosen bars when you're
+practising part of it) and fades the rest. Turn off **Show note names** to hide
+the note names on the shaded frets.
+
 ## Shared riffs
 
 Riffs your teacher shares appear under **Shared riffs** on the Riffs page. Tap
