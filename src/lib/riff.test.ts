@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBeats,
+  moveRiffToKey,
+  nextKeyStep,
+  normalizeKeyStep,
+  transposeKey,
   fretText,
   linkSymbol,
   newRiff,
@@ -204,5 +208,42 @@ describe('practice timing', () => {
     const steps = riffSteps(base());
     expect(stepIndexAt(steps, 1.5)).toBe(3);
     expect(stepIndexAt(steps, 1.25)).toBe(-1);
+  });
+});
+
+describe('keys', () => {
+  it('names keys the conventional way', () => {
+    expect(transposeKey('A', 2)).toBe('B');
+    expect(transposeKey('A', -2)).toBe('G');
+    expect(transposeKey('Am', 1)).toBe('Bbm');
+    expect(transposeKey('E', -3)).toBe('Db');
+    expect(transposeKey('F#m', 2)).toBe('G#m');
+    expect(transposeKey('Bb minor', 2)).toBe('Cm');
+    expect(transposeKey('weird', 2)).toBe('weird');
+  });
+
+  it('takes the short way round the circle', () => {
+    expect([1, 6, 7, 11, -7, 12].map(normalizeKeyStep)).toEqual([1, 6, -5, -1, 5, 0]);
+  });
+
+  it('slides the shape, or goes an octave the other way at the nut', () => {
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 1, id);
+    r = setNote(r, 0, { n: 1, d: 1 }, 3, id);
+    expect(moveRiffToKey(r, 2)).toMatchObject({ shift: 2 });
+    expect(moveRiffToKey(r, 2)!.riff.notes.map((n) => n.fret)).toEqual([3, 5]);
+    // down 2 would need fret -1: same key, an octave up instead (+10)
+    const down = moveRiffToKey(r, -2)!;
+    expect(down.shift).toBe(10);
+    expect(down.riff.notes.map((n) => n.fret)).toEqual([11, 13]);
+  });
+
+  it('skips keys the riff cannot fit into', () => {
+    // spans frets 0–23: only up 1 or staying put fits
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 0, id);
+    r = setNote(r, 1, { n: 0, d: 1 }, 23, id);
+    expect(moveRiffToKey(r, -1)).toBeNull();
+    expect(nextKeyStep(r, 0, 1)).toBe(1);
+    expect(nextKeyStep(r, 1, 1)).toBe(0);
+    expect(nextKeyStep(r, 0, -1)).toBe(1);
   });
 });

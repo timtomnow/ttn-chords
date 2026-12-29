@@ -9,7 +9,7 @@
 // sound off to play along to just the click.
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { Play, Square } from 'lucide-react';
+import { Minus, Play, Plus, Square } from 'lucide-react';
 import { TabView } from './TabView';
 import { RiffFretboard, riffFretWindow } from './RiffFretboard';
 import { useRiffPlayer } from './useRiffPlayer';
@@ -18,12 +18,33 @@ import { TempoInput } from '@/components/inputs/TempoInput';
 import { saveSettings, useSettings } from '@/db/repo';
 import { DEFAULT_FRETBOARD, FRET_COUNT_OPTIONS, visibleFrets } from '@/lib/fretboard';
 import { DEFAULT_METRONOME, clampTempo } from '@/lib/metronome';
-import { DEFAULT_RIFF_PRACTICE, DEFAULT_RIFF_TEMPO, barStart, fretRange, num, riffSteps } from '@/lib/riff';
+import {
+  DEFAULT_RIFF_PRACTICE,
+  DEFAULT_RIFF_TEMPO,
+  barStart,
+  fretRange,
+  moveRiffToKey,
+  nextKeyStep,
+  num,
+  riffSteps,
+  transposeKey,
+} from '@/lib/riff';
 import type { Riff, RiffPracticeSettings } from '@/types';
 
 const SPEED_CHIPS = [50, 75, 100];
 
-export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }) {
+export function RiffPractice({ riff: original, header }: { riff: Riff; header: ReactNode }) {
+  // Key: move the whole shape along the neck to another key (this session
+  // only). Everything below works on the moved riff.
+  const [keyStep, setKeyStep] = useState(0);
+  // Which way the last key press went, to explain a move the other way.
+  const [lastDir, setLastDir] = useState<1 | -1 | 0>(0);
+  const moved = useMemo(
+    () => moveRiffToKey(original, keyStep) ?? { riff: original, shift: 0 },
+    [original, keyStep],
+  );
+  const riff = moved.riff;
+
   const settings = useSettings();
   const prefs: RiffPracticeSettings = { ...DEFAULT_RIFF_PRACTICE, ...settings?.riffPractice };
   const fb = { ...DEFAULT_FRETBOARD, ...settings?.fretboard };
@@ -85,6 +106,25 @@ export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }
   const count = Math.max(fb.fretCount, fr ? fr.max - fr.min + 2 : 0);
   const frets = useMemo(() => visibleFrets(riffFretWindow(fr, count), Math.min(count, 24)), [fr, count]);
 
+  // How the key reads: by name when the riff has one ("A → B"), else in semitones.
+  const keyName = original.key ? transposeKey(original.key, keyStep) : null;
+  const keyLabel = original.key
+    ? keyStep === 0
+      ? original.key
+      : `${original.key} → ${keyName}`
+    : keyStep === 0
+      ? 'As written'
+      : `${keyStep > 0 ? '+' : '−'}${Math.abs(keyStep)} semitone${Math.abs(keyStep) === 1 ? '' : 's'}`;
+  const downStep = nextKeyStep(original, keyStep, -1);
+  const upStep = nextKeyStep(original, keyStep, 1);
+  // Pressed down but the shape had to go up (or vice versa): say why.
+  const octaveNote =
+    lastDir !== 0 && moved.shift !== 0 && Math.sign(moved.shift) !== lastDir
+      ? `Going ${lastDir < 0 ? 'down' : 'up'} doesn't fit on the neck here, so the shape moved ${
+          moved.shift > 0 ? 'up' : 'down'
+        } instead — same key, an octave ${moved.shift > 0 ? 'higher' : 'lower'}.`
+      : null;
+
   const view = player.view;
   const beat = playing ? player.pulse?.beat ?? null : null;
   const barLabel = (b: number) => `Bar ${b + 1}`;
@@ -96,6 +136,7 @@ export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }
     status = (
       <>
         Ready at <b>{tempo} BPM</b>
+        {keyName && keyStep !== 0 && <> in <b>{keyName}</b></>}
         {partial && <> · {rangeText}</>}. Press Play to begin.
       </>
     );
@@ -176,8 +217,68 @@ export function RiffPractice({ riff, header }: { riff: Riff; header: ReactNode }
         showNames={prefs.showNames !== false}
       />
 
-      {/* Tempo + play */}
+      {/* Key + tempo + play */}
       <div className="card space-y-3 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-ink-500 dark:text-ink-400">Key</span>
+          <div className="flex items-center rounded-lg border border-ink-300 px-1 dark:border-ink-700">
+            <button
+              type="button"
+              className="rounded-md p-1.5 hover:bg-ink-200 disabled:opacity-30 dark:hover:bg-ink-700"
+              disabled={playing || downStep === null}
+              onClick={() => {
+                if (downStep === null) return;
+                setKeyStep(downStep);
+                setLastDir(-1);
+              }}
+              aria-label={keyName && downStep !== null ? `Key down to ${transposeKey(original.key!, downStep)}` : 'Key down'}
+              title="Down a half step"
+            >
+              <Minus size={16} />
+            </button>
+            <span className="h-9 min-w-[5.5rem] px-1 text-center text-base font-semibold leading-9 tabular-nums" aria-live="polite">
+              {keyLabel}
+            </span>
+            <button
+              type="button"
+              className="rounded-md p-1.5 hover:bg-ink-200 disabled:opacity-30 dark:hover:bg-ink-700"
+              disabled={playing || upStep === null}
+              onClick={() => {
+                if (upStep === null) return;
+                setKeyStep(upStep);
+                setLastDir(1);
+              }}
+              aria-label={keyName && upStep !== null ? `Key up to ${transposeKey(original.key!, upStep)}` : 'Key up'}
+              title="Up a half step"
+            >
+              <Plus size={16} />
+            </button>
+          </div>
+          {keyStep !== 0 && (
+            <button
+              type="button"
+              className="chip"
+              disabled={playing}
+              onClick={() => {
+                setKeyStep(0);
+                setLastDir(0);
+              }}
+            >
+              {original.key ? `Back to ${original.key}` : 'As written'}
+            </button>
+          )}
+          {moved.shift !== 0 && (
+            <span className="text-xs text-ink-500 dark:text-ink-400">
+              Shape moved {moved.shift > 0 ? 'up' : 'down'} {Math.abs(moved.shift)} fret
+              {Math.abs(moved.shift) === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+        {octaveNote && <p className="-mt-1 text-xs text-ink-500 dark:text-ink-400">{octaveNote}</p>}
+        {!original.key && (
+          <p className="-mt-1 text-xs text-ink-400">Set the riff’s key in the editor to change key by name.</p>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-medium text-ink-500 dark:text-ink-400">BPM</span>
           <TempoInput

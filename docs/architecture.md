@@ -168,7 +168,11 @@ chord. Changing a bar's grid snaps that bar's notes to the new steps.
   guests. It's where riffs are written (`components/riffs/RiffEditor`) and
   practised (`components/riffs/RiffPractice`: tab + fretboard lit at the exact
   string/fret on the metronome clock; tempo, count-in, once/loop, loop a range
-  of bars with the rest faded, optional rest bar between repeats).
+  of bars with the rest faded, optional rest bar between repeats, and a
+  session-only **Key −/+**: `moveRiffToKey` slides the whole shape along the
+  neck, falling back to the same key an octave the other way when the direct
+  move runs off the neck; keys that fit neither way are skipped. An optional
+  `Riff.key` lets it read "A → B" instead of semitones).
 - **Shared riffs** (migration 0010): admins can mark a library riff `shared`
   (a column, guarded by a trigger so only admins can change it). Shared rows are
   readable by everyone, guests included, and show as "Shared riffs" under

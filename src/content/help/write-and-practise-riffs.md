@@ -15,7 +15,8 @@ with a metronome, and can drop them into songs.
 2. Tap **New riff**.
 3. Give it a **Name** and choose the **Instrument**. The instrument sets how
    many lines the tab has.
-4. Set the **Time** signature, the number of **Bars**, and the **BPM**.
+4. Set the **Key** the riff is in (optional), the **Time** signature, the
+   number of **Bars**, and the **BPM**.
 5. Under **Rhythm grid**, choose how finely each bar is divided: quarter notes,
    eighth notes, triplets, sixteenth notes or sixteenth triplets. Each bar can
    have its own grid. Use **All bars…** to set every bar at once.
@@ -53,14 +54,21 @@ Put the cursor on a note to see its techniques:
 1. In **Riffs**, tap **Practise** on a riff.
 2. Set the tempo with **−** and **+**, tap the number to type a BPM, or tap
    **50%**, **75%** or **100%** of the riff's own tempo.
-3. Choose a **Count-in**, and whether to play it **Once** or **Loop**.
-4. To work on part of the riff, choose the bars in **From** and **To**. The
+3. To play it in another key, tap **−** or **+** beside **Key**. If the riff
+   has a key set, it reads like **A → B**. The whole shape moves along the neck
+   on the same strings. If it won't fit going one way (below the open strings,
+   say), it moves the other way instead: the same key, an octave higher or
+   lower. Keys the riff can't fit into are skipped. Tap **Back to A** to return.
+   The key change is only for this practice session; the riff itself doesn't
+   change.
+4. Choose a **Count-in**, and whether to play it **Once** or **Loop**.
+5. To work on part of the riff, choose the bars in **From** and **To**. The
    other bars fade on the tab. Tap **Whole riff** to go back.
-5. When looping, turn on **Rest bar between repeats** for one bar of just the
+6. When looping, turn on **Rest bar between repeats** for one bar of just the
    click before each repeat.
-6. Tap **Play**. After the count-in, the current beat lights up on the tab, and
+7. Tap **Play**. After the count-in, the current beat lights up on the tab, and
    each note lights up on the fretboard at the exact string and fret to play.
-7. Turn off **Play the riff** to hear only the click while you play the notes.
+8. Turn off **Play the riff** to hear only the click while you play the notes.
 
 The fretboard shades every fret the riff uses (just the chosen bars when you're
 practising part of it) and fades the rest. Turn off **Show note names** to hide

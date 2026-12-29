@@ -699,6 +699,9 @@ export type Riff = {
   notes: RiffNote[];
   /** Practice tempo (quarter-note BPM). */
   tempo?: number;
+  /** Musical key the riff is written in, e.g. "A" or "F#m" — lets the
+   *  practice page talk about key changes ("A → B"). Optional. */
+  key?: string;
   description?: string;
   /**
    * Library riffs only: shared with everyone (admins set this; mirrors the

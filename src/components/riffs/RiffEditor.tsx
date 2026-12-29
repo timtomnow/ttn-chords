@@ -34,6 +34,7 @@ import {
   DEFAULT_RIFF_TEMPO,
   LINK_OPTIONS,
   MAX_RIFF_BARS,
+  RIFF_KEYS,
   RIFF_TIME_SIGNATURES,
   SUBDIVISIONS,
   bendText,
@@ -198,7 +199,7 @@ export function RiffEditor({
             placeholder="e.g. Intro riff"
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Field label="Instrument" className="col-span-2 sm:col-span-1">
             <select
               className={selectClass}
@@ -210,6 +211,30 @@ export function RiffEditor({
                   {i.label}
                 </option>
               ))}
+            </select>
+          </Field>
+          <Field label="Key">
+            <select
+              className={selectClass}
+              value={riff.key ?? ''}
+              onChange={(e) => onChange({ ...riff, key: e.target.value || undefined })}
+              title="The key the riff is in — lets practice change key by name (A → B)"
+            >
+              <option value="">Not set</option>
+              <optgroup label="Major">
+                {RIFF_KEYS.filter((k) => !k.endsWith('m')).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Minor">
+                {RIFF_KEYS.filter((k) => k.endsWith('m')).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </Field>
           <Field label="Time">

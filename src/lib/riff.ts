@@ -9,6 +9,7 @@
 // song lands on the song's own beat axis without rounding.
 
 import { getFretboardInstrument, MAX_FRET } from '@/lib/fretboard';
+import { mod12, parseNote } from '@/lib/music';
 import type {
   Beats,
   Riff,
@@ -217,6 +218,7 @@ export function normalizeRiff(raw: unknown): Riff {
     notes: sortNotes(notes),
     tempo: r.tempo,
     description: r.description,
+    ...(r.key ? { key: r.key } : {}),
     ...(r.shared ? { shared: true } : {}),
     createdAt: r.createdAt ?? Date.now(),
     updatedAt: r.updatedAt ?? Date.now(),
@@ -368,6 +370,65 @@ export function copyRiff(riff: Riff, id: string, patch: Partial<Riff> = {}): Rif
 
 function structuredCloneRiff(riff: Riff): Riff {
   return JSON.parse(JSON.stringify(riff)) as Riff;
+}
+
+// ───────── Keys + moving the shape to another key ─────────
+
+/** Keys spelled the conventional way (Db not C#, F# not Gb, …), by root pitch class. */
+const MAJOR_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const MINOR_KEYS = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+
+/** Every key a riff can be marked as being in: majors, then minors. */
+export const RIFF_KEYS = [...MAJOR_KEYS, ...MINOR_KEYS];
+
+/** Parse "A", "F#m", "Bb minor" → root pitch class + minor flag, or null. */
+function parseKey(key: string): { pc: number; minor: boolean } | null {
+  const m = /^\s*([A-G][#b♯♭]?)\s*(m|min|minor)?\s*$/i.exec(key);
+  if (!m) return null;
+  const pc = parseNote(m[1].charAt(0).toUpperCase() + m[1].slice(1));
+  return pc === null ? null : { pc, minor: !!m[2] };
+}
+
+/** The key `semitones` away, conventionally spelled ("A", +2 → "B"; "Am", +1 → "Bbm"). */
+export function transposeKey(key: string, semitones: number): string {
+  const k = parseKey(key);
+  if (!k) return key;
+  const pc = mod12(k.pc + semitones);
+  return k.minor ? MINOR_KEYS[pc] : MAJOR_KEYS[pc];
+}
+
+/** A key step as the nearest way round the circle: −5 … +6 semitones. */
+export function normalizeKeyStep(semitones: number): number {
+  const s = mod12(semitones);
+  return s > 6 ? s - 12 : s;
+}
+
+/**
+ * The riff moved to the key `semitones` away by sliding the whole shape along
+ * the neck (same strings, same fingering). If the direct move runs off the
+ * neck (below the open strings or past the last fret), the same key an octave
+ * the other way is used instead. `shift` is the pitch change actually applied
+ * (so it can differ from `semitones` by ±12). Null when no octave fits.
+ */
+export function moveRiffToKey(riff: Riff, semitones: number): { riff: Riff; shift: number } | null {
+  const s = normalizeKeyStep(semitones);
+  if (s === 0) return { riff, shift: 0 };
+  const candidates = [s, s - 12, s + 12].sort((a, b) => Math.abs(a) - Math.abs(b));
+  for (const c of candidates) {
+    const moved = shiftFrets(riff, c);
+    if (moved) return { riff: moved, shift: c };
+  }
+  return null;
+}
+
+/** The next key step (from `current`, going `dir`) the riff can be moved to,
+ *  skipping keys it can't fit into; null if none within a full circle. */
+export function nextKeyStep(riff: Riff, current: number, dir: 1 | -1): number | null {
+  for (let i = 1; i <= 12; i++) {
+    const step = normalizeKeyStep(current + dir * i);
+    if (moveRiffToKey(riff, step)) return step;
+  }
+  return null;
 }
 
 // ───────── How the tab is written ─────────
