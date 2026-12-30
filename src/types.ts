@@ -675,7 +675,12 @@ export type RiffNote = {
   dead?: boolean;
   /** Palm-muted (P.M.): short and dull. */
   palmMute?: boolean;
+  /** Slide off into nothing (no target note), written 10\ or 10/: the note
+   *  holds briefly, then glides down / up the neck as it fades out. */
+  slideOut?: RiffSlideOut;
 };
+
+export type RiffSlideOut = 'down' | 'up';
 
 /** One bar of a riff: how finely it is gridded (steps per quarter-note beat:
  *  1 quarters, 2 eighths, 3 triplets, 4 sixteenths, 6 sixteenth triplets). */

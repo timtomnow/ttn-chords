@@ -1,7 +1,8 @@
 // A riff drawn as tab: one horizontal line per string (thinnest on top, the tab
 // convention), fret numbers on the lines, bar lines, the count above each step
 // (1 & 2 & / 1 e & a), and the techniques — hammer-on / pull-off / tap arcs
-// with their letter, slide lines, bend arrows with ½ / full, vibrato, palm-mute.
+// with their letter, slide lines, slide-offs (10\\), bend arrows with ½ / full,
+// vibrato, palm-mute.
 //
 // One component for every place a riff shows: the editor (tap a cell, cursor),
 // the practice page and song playback (current step highlighted, notes lit as
@@ -451,6 +452,14 @@ function TabStrip({
               <Bend x={col.cx + w / 2} y={y} top={compact ? 20 : 25} amount={n.bend} release={!!n.release} compact={compact} />
             ) : null}
             {n.vibrato && <Vibrato x={col.cx + w / 2 + (n.bend ? (compact ? 10 : 13) : 1)} y={y - font * 0.55} />}
+            {n.slideOut && !n.dead && (
+              <SlideOut
+                x={col.cx + w / 2 + (n.bend ? (compact ? 10 : 13) : 0) + (n.vibrato ? 10 : 0)}
+                y={y}
+                down={n.slideOut === 'down'}
+                len={Math.max(8, Math.min(compact ? 12 : 16, col.w * 0.8))}
+              />
+            )}
           </g>
         );
       })}
@@ -527,6 +536,18 @@ function Bend({
         {bendText(amount)}
         {release ? ' r' : ''}
       </text>
+    </g>
+  );
+}
+
+/** A slide off into nothing: a short slanted line after the note that thins
+ *  out — down-right for a slide down the neck, up-right for up. */
+function SlideOut({ x, y, down, len }: { x: number; y: number; down: boolean; len: number }) {
+  const dy = down ? 5 : -5;
+  return (
+    <g className="stroke-ink-600 dark:stroke-ink-300" strokeLinecap="round">
+      <line x1={x + 1} y1={y - dy} x2={x + 1 + len * 0.6} y2={y + dy * 0.2} strokeWidth={1.6} />
+      <line x1={x + 1 + len * 0.6} y1={y + dy * 0.2} x2={x + 1 + len} y2={y + dy * 0.7} strokeWidth={1} opacity={0.45} />
     </g>
   );
 }

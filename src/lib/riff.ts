@@ -17,6 +17,7 @@ import type {
   RiffLink,
   RiffNote,
   RiffPracticeSettings,
+  RiffSlideOut,
   TimeSignature,
 } from '@/types';
 
@@ -521,6 +522,19 @@ export function bendText(semitones: number): string {
 
 export const BEND_OPTIONS = [1, 2, 3];
 
+/** How far a slide-off travels, in semitones (− down): down several frets
+ *  toward the nut (at least a few, even from low on the neck), or up a few. */
+export function slideOutSemitones(note: Pick<RiffNote, 'fret' | 'slideOut'>): number {
+  if (note.slideOut === 'up') return 5;
+  if (note.slideOut === 'down') return -Math.max(3, Math.min(7, note.fret));
+  return 0;
+}
+
+export const SLIDE_OUT_OPTIONS: { value: RiffSlideOut; label: string; title: string }[] = [
+  { value: 'down', label: '\\ down', title: 'Slide off down the neck into nothing, fading out' },
+  { value: 'up', label: '/ up', title: 'Slide off up the neck into nothing, fading out' },
+];
+
 export const LINK_OPTIONS: { value: RiffLink; label: string; title: string }[] = [
   { value: 'hammer', label: 'h', title: 'Hammer-on (from the previous note on this string)' },
   { value: 'pull', label: 'p', title: 'Pull-off (from the previous note on this string)' },
@@ -594,6 +608,8 @@ export type RiffSound = {
   bend?: number;
   release?: boolean;
   vibrato?: boolean;
+  /** Slide off into nothing: semitones to glide while fading (− down). */
+  slideOut?: number;
   dead?: boolean;
   palmMute?: boolean;
   harmonic?: boolean;
@@ -619,6 +635,7 @@ export function riffSounds(riff: Riff, transpose = 0): RiffSound[] {
     if (note.bend) s.bend = note.bend;
     if (note.release) s.release = true;
     if (note.vibrato) s.vibrato = true;
+    if (note.slideOut && !note.dead) s.slideOut = slideOutSemitones(note);
     if (note.dead) s.dead = true;
     if (note.palmMute) s.palmMute = true;
     if (note.harmonic) s.harmonic = true;

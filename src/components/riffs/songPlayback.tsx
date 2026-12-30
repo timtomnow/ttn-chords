@@ -30,6 +30,7 @@ export function soundTone(s: RiffSound): NoteTone {
     bend: s.bend,
     release: s.release,
     vibrato: s.vibrato,
+    slideOut: s.slideOut,
     dead: s.dead,
     palmMute: s.palmMute,
     harmonic: s.harmonic,

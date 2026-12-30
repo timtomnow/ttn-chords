@@ -4,7 +4,8 @@
 // or tap the fretboard, which enters that exact string and fret. Several
 // strings on one step make a double-stop / chord. The note under the cursor
 // gets its techniques here: hammer-on, pull-off, slide, tap, bend (½ / full /
-// 1½, with release), vibrato, harmonic, ghost, dead (x), palm mute, length.
+// 1½, with release), slide off (into nothing, down / up), vibrato, harmonic,
+// ghost, dead (x), palm mute, length.
 // Copy bars repeats a bar or a phrase (several bars) elsewhere — riffs repeat,
 // often with small changes — growing the riff if it runs past the end.
 //
@@ -39,6 +40,7 @@ import {
   MAX_RIFF_BARS,
   RIFF_KEYS,
   RIFF_TIME_SIGNATURES,
+  SLIDE_OUT_OPTIONS,
   SUBDIVISIONS,
   bendText,
   copyBars,
@@ -146,7 +148,7 @@ export function RiffEditor({
     if (!step) return;
     const base = note ? riff : setNote(riff, cur.string, step.beat, 0, newId);
     const n = noteAt(base, cur.string, step.beat)!;
-    onChange(updateNote(base, n.id, { dead: true, link: undefined, bend: undefined }));
+    onChange(updateNote(base, n.id, { dead: true, link: undefined, bend: undefined, slideOut: undefined }));
     if (advance) move(1);
   };
 
@@ -660,6 +662,21 @@ function NoteTechniques({
         >
           release
         </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="w-16 text-[11px] font-medium text-ink-500">Slide off</span>
+        {SLIDE_OUT_OPTIONS.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            title={o.title}
+            disabled={note.dead}
+            className={[chip(note.slideOut === o.value), 'disabled:opacity-30'].join(' ')}
+            onClick={() => onPatch({ slideOut: note.slideOut === o.value ? undefined : o.value })}
+          >
+            {o.label}
+          </button>
+        ))}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="w-16 text-[11px] font-medium text-ink-500">Effects</span>

@@ -50,6 +50,9 @@ Put the cursor on a note to see its techniques:
   string. Choose **h** (hammer-on), **p** (pull-off), **/** (slide) or **t**
   (tap). The tab draws an arc or a slide line between the two notes.
 - **Bend**: **½**, **full** or **1½** step. Add **release** to bend back down.
+- **Slide off**: the note slides away into nothing and fades out, with no
+  note to land on. Choose **\\ down** (the usual one, written like `10\`)
+  or **/ up**. Use it for a riff that ends by sliding down the neck.
 - **Effects**: **~ vibrato**, **<> harmonic**, **( ) ghost** note (played
   softly) and **P.M.** (palm mute).
 - **Length**: how long the note rings, counted in grid steps. **Auto** lets it

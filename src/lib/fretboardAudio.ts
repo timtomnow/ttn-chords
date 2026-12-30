@@ -31,6 +31,9 @@ export type NoteTone = {
   bend?: number;
   release?: boolean;
   vibrato?: boolean;
+  /** Slide off into nothing: glide this many semitones (− down, + up) over
+   *  the back part of the note while it fades out. */
+  slideOut?: number;
   /** Muted string: a pitchless click. */
   dead?: boolean;
   palmMute?: boolean;
@@ -38,6 +41,12 @@ export type NoteTone = {
   /** Seconds the note lasts (filled in by playAt; shapes bends/slides). */
   duration?: number;
 };
+
+/** When a slide-off starts and ends: after a short hold, over the rest of the note. */
+function slideOutSpan(t: number, dur: number): [number, number] {
+  const s0 = t + Math.min(0.25, dur * 0.35);
+  return [s0, Math.max(s0 + 0.08, t + dur)];
+}
 
 export class FretboardSynth {
   private ctx: AudioContext | null = null;
@@ -125,7 +134,19 @@ export class FretboardSynth {
           o.frequency.linearRampToValueAtTime(target, back + Math.min(0.18, dur * 0.3));
         }
       }
+      if (tone.slideOut) {
+        // Hold, then slide away (from wherever a bend left it) as it fades.
+        const [s0, s1] = slideOutSpan(t, dur);
+        const from = tone.bend && !tone.release ? target * Math.pow(2, tone.bend / 12) : target;
+        o.frequency.setValueAtTime(from, s0);
+        o.frequency.exponentialRampToValueAtTime(from * Math.pow(2, tone.slideOut / 12), s1);
+      }
     };
+    if (tone.slideOut && !tone.dead) {
+      const [s0, s1] = slideOutSpan(t, dur);
+      gain.gain.cancelScheduledValues(s0);
+      gain.gain.setTargetAtTime(0, s0, (s1 - s0) / 3);
+    }
 
     const oscs: OscillatorNode[] = [];
     let vib: GainNode | null = null;

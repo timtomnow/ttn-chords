@@ -26,6 +26,7 @@ import {
   setSubdivision,
   setTimeSignature,
   shiftFrets,
+  slideOutSemitones,
   soundingAt,
   stepIndexAt,
   updateNote,
@@ -217,6 +218,20 @@ describe('writing + sound', () => {
     expect(s[1]).toMatchObject({ legato: true, slideFrom: 47, midi: 49 });
     expect(s[2].level).toBeLessThan(0.5);
     expect(soundingAt(s, 0.1).map((x) => x.fret)).toEqual([5]);
+  });
+});
+
+describe('slide off', () => {
+  it('slides down several frets (at least 3) or up a few, and sounds it', () => {
+    expect(slideOutSemitones({ fret: 10, slideOut: 'down' })).toBe(-7);
+    expect(slideOutSemitones({ fret: 1, slideOut: 'down' })).toBe(-3);
+    expect(slideOutSemitones({ fret: 5, slideOut: 'up' })).toBe(5);
+    expect(slideOutSemitones({ fret: 5 })).toBe(0);
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 10, id);
+    r = updateNote(r, r.notes[0].id, { slideOut: 'down' });
+    expect(riffSounds(r)[0].slideOut).toBe(-7);
+    r = updateNote(r, r.notes[0].id, { dead: true });
+    expect(riffSounds(r)[0].slideOut).toBeUndefined();
   });
 });
 
