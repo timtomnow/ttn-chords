@@ -68,7 +68,7 @@ export const RIFF_TIME_SIGNATURES: TimeSignature[] = [
   { beats: 12, unit: 8 },
 ];
 
-export const MAX_RIFF_BARS = 16;
+export const MAX_RIFF_BARS = 64;
 
 /** A bar's length in quarter-note beats, exactly. */
 export function barLength(ts: TimeSignature): Beats {
@@ -296,6 +296,58 @@ export function setBarCount(riff: Riff, count: number): Riff {
   const last = riff.bars[riff.bars.length - 1] ?? { subdivision: 2 };
   while (bars.length < n) bars.push({ ...last });
   return prune({ ...riff, bars });
+}
+
+/**
+ * Copy bars `from`…`from + count − 1` onto bars `to`… (a phrase of one or more
+ * bars). The target bars take the source bars' grids and notes; whatever was in
+ * them is replaced. The riff grows if the copy runs past the last bar (up to
+ * `MAX_RIFF_BARS`; a copy that would go further is cut short). Overlapping
+ * ranges read from the riff as it was before the copy. Copied notes get fresh
+ * ids and keep their techniques.
+ */
+export function copyBars(
+  riff: Riff,
+  from: number,
+  count: number,
+  to: number,
+  makeId: () => string,
+): Riff {
+  const total = riff.bars.length;
+  const src = Math.max(0, Math.min(total - 1, Math.round(from)));
+  const dst = Math.max(0, Math.min(MAX_RIFF_BARS - 1, Math.round(to)));
+  const n = Math.min(Math.max(1, Math.round(count)), total - src, MAX_RIFF_BARS - dst);
+  if (n <= 0 || src === dst) return riff;
+
+  const bars = riff.bars.map((b) => ({ ...b }));
+  while (bars.length < dst + n) bars.push({ ...riff.bars[total - 1] });
+  for (let i = 0; i < n; i++) bars[dst + i] = { ...riff.bars[src + i] };
+
+  const srcStart = num(barStart(riff, src));
+  const srcEnd = num(barStart(riff, src + n));
+  const dstStart = num(barStart(riff, dst));
+  const dstEnd = num(barStart(riff, dst + n));
+  // Whole bars apart (one meter per riff), so the offset is exact.
+  const len = barLength(riff.timeSignature);
+  const shift = reduceBeats({ n: len.n * (dst - src), d: len.d });
+  const inRange = (b: number, a: number, z: number) => b >= a - EPS && b < z - EPS;
+
+  const kept = riff.notes.filter((note) => !inRange(num(note.beat), dstStart, dstEnd));
+  const copied = riff.notes
+    .filter((note) => inRange(num(note.beat), srcStart, srcEnd))
+    .map((note) => ({
+      ...(JSON.parse(JSON.stringify(note)) as RiffNote),
+      id: makeId(),
+      beat: addBeats(note.beat, shift),
+    }));
+  return { ...riff, bars, notes: sortNotes([...kept, ...copied]) };
+}
+
+/** How many notes `copyBars` would overwrite in the target bars. */
+export function notesInBars(riff: Riff, from: number, count: number): number {
+  const a = num(barStart(riff, from));
+  const z = num(barStart(riff, from + count));
+  return riff.notes.filter((n) => num(n.beat) >= a - EPS && num(n.beat) < z - EPS).length;
 }
 
 /**

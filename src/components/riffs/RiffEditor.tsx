@@ -5,6 +5,8 @@
 // strings on one step make a double-stop / chord. The note under the cursor
 // gets its techniques here: hammer-on, pull-off, slide, tap, bend (½ / full /
 // 1½, with release), vibrato, harmonic, ghost, dead (x), palm mute, length.
+// Copy bars repeats a bar or a phrase (several bars) elsewhere — riffs repeat,
+// often with small changes — growing the riff if it runs past the end.
 //
 // Stateless about storage: the riff comes in, every edit goes out through
 // `onChange`. The library page and the song's riff page decide where it's saved.
@@ -15,6 +17,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Copy,
   Minus,
   Play,
   Plus,
@@ -38,8 +41,10 @@ import {
   RIFF_TIME_SIGNATURES,
   SUBDIVISIONS,
   bendText,
+  copyBars,
   noteAt,
   notesLostByInstrument,
+  notesInBars,
   num,
   previousOnString,
   removeNote,
@@ -85,6 +90,34 @@ export function RiffEditor({
   const step = steps[cur.step];
   const note = step ? noteAt(riff, cur.string, step.beat) : undefined;
   const prev = note ? previousOnString(riff, note) : undefined;
+
+  // Copy bars: defaults to "the bar before the cursor's → the cursor's bar",
+  // re-suggested whenever the cursor moves to another bar.
+  const cursorBar = step?.bar ?? 0;
+  const [copy, setCopy] = useState({ from: 0, through: 0, to: 1 });
+  useEffect(() => {
+    setCopy(
+      cursorBar > 0
+        ? { from: cursorBar - 1, through: cursorBar - 1, to: cursorBar }
+        : { from: 0, through: 0, to: 1 },
+    );
+  }, [cursorBar]);
+  const barCount = riff.bars.length;
+  const copyFrom = Math.min(copy.from, barCount - 1);
+  const copyThrough = Math.max(copyFrom, Math.min(copy.through, barCount - 1));
+  const copyTo = Math.min(copy.to, barCount, MAX_RIFF_BARS - 1);
+  const copyCount = copyThrough - copyFrom + 1;
+
+  const doCopy = () => {
+    const n = Math.min(copyCount, MAX_RIFF_BARS - copyTo);
+    const overwritten = copyTo < barCount ? notesInBars(riff, copyTo, Math.min(n, barCount - copyTo)) : 0;
+    if (overwritten && !confirm(`${overwritten} note(s) in the target bar(s) will be replaced. Continue?`)) return;
+    const next = copyBars(riff, copyFrom, copyCount, copyTo, newId);
+    onChange(next);
+    // Land on the copy, ready to tweak the variation.
+    const first = riffSteps(next).findIndex((s) => s.bar === copyTo);
+    if (first >= 0) setCursor({ string: cur.string, step: first });
+  };
 
   const player = useRiffPlayer({
     riff,
@@ -463,6 +496,67 @@ export function RiffEditor({
             +1 fret
           </button>
           <span className="hidden sm:inline">· Keys: arrows move, digits type a fret, x mutes, Delete clears</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+          <span>Copy bar{copyCount > 1 ? 's' : ''}</span>
+          <select
+            className="input h-8 w-auto py-0 text-sm"
+            value={copyFrom}
+            onChange={(e) => {
+              const from = Number(e.target.value);
+              setCopy((c) => ({ ...c, from, through: Math.max(from, c.through) }));
+            }}
+            aria-label="Copy from bar"
+          >
+            {riff.bars.map((_, i) => (
+              <option key={i} value={i}>
+                {i + 1}
+              </option>
+            ))}
+          </select>
+          <span>through</span>
+          <select
+            className="input h-8 w-auto py-0 text-sm"
+            value={copyThrough}
+            onChange={(e) => setCopy((c) => ({ ...c, through: Number(e.target.value) }))}
+            aria-label="Copy through bar"
+          >
+            {riff.bars.map((_, i) =>
+              i < copyFrom ? null : (
+                <option key={i} value={i}>
+                  {i + 1}
+                </option>
+              ),
+            )}
+          </select>
+          <span>to bar</span>
+          <select
+            className="input h-8 w-auto py-0 text-sm"
+            value={copyTo}
+            onChange={(e) => setCopy((c) => ({ ...c, to: Number(e.target.value) }))}
+            aria-label="Copy to bar"
+          >
+            {Array.from({ length: Math.min(barCount + 1, MAX_RIFF_BARS) }, (_, i) => (
+              <option key={i} value={i}>
+                {i + 1}
+                {i >= barCount ? ' (new)' : ''}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="chip gap-1"
+            onClick={doCopy}
+            disabled={copyTo === copyFrom}
+            title={
+              copyTo + copyCount > barCount
+                ? 'Adds bars at the end as needed'
+                : 'Replaces the notes in the target bar(s)'
+            }
+          >
+            <Copy size={12} /> Copy
+          </button>
         </div>
       </div>
 

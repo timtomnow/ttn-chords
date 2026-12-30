@@ -29,7 +29,13 @@ with a metronome, and can drop them into songs.
      to stay put.
    - To play two or more strings together, put notes on different strings at
      the same beat.
-7. Tap **Listen** to hear what you have so far.
+7. To repeat a bar or a phrase, use **Copy bar** under the tab. Choose the
+   first and last bar to copy, then the bar to copy them **to**, and tap
+   **Copy**. It starts out set to copy the bar before the cursor into the
+   cursor's bar. Whatever was in the target bars is replaced. If the copy runs
+   past the last bar, bars are added (a riff can have up to 64). The cursor
+   jumps to the copy so you can change the notes that vary.
+8. Tap **Listen** to hear what you have so far.
 
 Your riff saves automatically.
 

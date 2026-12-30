@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   addBeats,
+  copyBars,
+  MAX_RIFF_BARS,
+  notesInBars,
   moveRiffToKey,
   nextKeyStep,
   normalizeKeyStep,
@@ -110,6 +113,51 @@ describe('edits', () => {
     const three4 = setTimeSignature(r, { beats: 3, unit: 4 });
     expect(riffLength(three4)).toBe(9);
     expect(three4.notes).toHaveLength(1);
+  });
+
+  it('copies a bar onto another, replacing what was there', () => {
+    let r = { ...base(), bars: [{ subdivision: 4 }, { subdivision: 2 }] };
+    r = setNote(r, 0, { n: 0, d: 1 }, 3, id);
+    r = setNote(r, 1, { n: 1, d: 4 }, 5, id);
+    r = updateNote(r, r.notes[1].id, { link: 'hammer' });
+    r = setNote(r, 2, { n: 4, d: 1 }, 7, id); // bar 2, will be replaced
+    expect(notesInBars(r, 1, 1)).toBe(1);
+    const c = copyBars(r, 0, 1, 1, id);
+    expect(c.bars).toEqual([{ subdivision: 4 }, { subdivision: 4 }]);
+    expect(c.notes.map((n) => [n.string, n.fret, n.beat])).toEqual([
+      [0, 3, { n: 0, d: 1 }],
+      [1, 5, { n: 1, d: 4 }],
+      [0, 3, { n: 4, d: 1 }],
+      [1, 5, { n: 17, d: 4 }],
+    ]);
+    expect(c.notes[3].link).toBe('hammer');
+    expect(new Set(c.notes.map((n) => n.id)).size).toBe(4);
+  });
+
+  it('copies a phrase past the end, growing the riff (capped)', () => {
+    let r = setNote(base(), 0, { n: 0, d: 1 }, 1, id); // bar 1
+    r = setNote(r, 0, { n: 4, d: 1 }, 2, id); // bar 2
+    const c = copyBars(r, 0, 2, 2, id);
+    expect(c.bars).toHaveLength(4);
+    expect(c.notes.map((n) => [n.fret, n.beat.n / n.beat.d])).toEqual([
+      [1, 0],
+      [2, 4],
+      [1, 8],
+      [2, 12],
+    ]);
+    const full = setBarCount(r, MAX_RIFF_BARS);
+    const capped = copyBars(full, 0, 2, MAX_RIFF_BARS - 1, id);
+    expect(capped.bars).toHaveLength(MAX_RIFF_BARS);
+    expect(capped.notes.at(-1)!.beat).toEqual({ n: (MAX_RIFF_BARS - 1) * 4, d: 1 });
+  });
+
+  it('reads overlapping copies from the original', () => {
+    let r = setBarCount(base(), 3);
+    r = setNote(r, 0, { n: 0, d: 1 }, 1, id);
+    r = setNote(r, 0, { n: 4, d: 1 }, 2, id);
+    const c = copyBars(r, 0, 2, 1, id);
+    expect(c.notes.map((n) => n.fret)).toEqual([1, 1, 2]);
+    expect(copyBars(r, 1, 1, 1, id)).toBe(r);
   });
 
   it('drops notes on strings the new instrument lacks', () => {
