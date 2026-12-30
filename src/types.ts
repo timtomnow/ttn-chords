@@ -737,6 +737,10 @@ export type RiffPracticeSettings = {
   restBar?: boolean;
   /** Note names on the fretboard's shaded (used) positions. Absent = on. */
   showNames?: boolean;
+  /** Tab: bars per line (or per row when expanded). Absent / 0 = natural spacing. */
+  tabBars?: number;
+  /** Tab expanded: bars wrap onto rows read top to bottom (scrolls down). */
+  tabExpanded?: boolean;
 };
 
 // ─────────────────────────────────────────────────────────────────────────

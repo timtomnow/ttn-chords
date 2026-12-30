@@ -48,6 +48,9 @@ export type FretboardProps = {
   usedPositions?: ReadonlySet<string>;
   /** MIDI note to get ready for: blinks gently on every position of that pitch. */
   cue?: number | null;
+  /** Exact positions to get ready for, `${string}:${fret}` — same blink as
+   *  `cue`, but only where it's played (a riff's first notes in the count-in). */
+  cuePositions?: ReadonlySet<string>;
   /** Exact-pitch marks (MIDI → mark) that override the scale colouring — the
    *  interval quiz's root, the player's pick, and the right/wrong reveal. */
   marks?: ReadonlyMap<number, NoteMark>;
@@ -135,7 +138,7 @@ export function Fretboard(props: FretboardProps) {
     const markColor = mark && mark !== 'selected' ? MARK_COLORS[mark] : null;
     const isPressed =
       pressed.has(key) || !!props.active?.has(midi) || !!props.activePositions?.has(key);
-    const isCue = props.cue === midi && !isPressed;
+    const isCue = (props.cue === midi || !!props.cuePositions?.has(key)) && !isPressed;
     const name = noteName(pc, props.preferFlats);
     const showName = props.showNames && (plain || lit || isSelected || used);
     const open = fret === 0;

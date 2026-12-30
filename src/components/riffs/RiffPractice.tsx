@@ -7,9 +7,14 @@
 // can cover just some of the bars (the rest of the tab fades), with an
 // optional bar of rest — click only — between repeats. Turn the riff's own
 // sound off to play along to just the click.
+//
+// The tab can be squeezed / stretched to N bars per line, or EXPANDED so bars
+// wrap onto rows read top to bottom (scrolling down as it plays). During the
+// count-in and rest bars it scrolls back to the start and rings the first notes
+// (on the tab and, blinking, on the fretboard).
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { Minus, Play, Plus, Square } from 'lucide-react';
+import { Maximize2, Minimize2, Minus, Play, Plus, Square } from 'lucide-react';
 import { TabView } from './TabView';
 import { RiffFretboard, riffFretWindow } from './RiffFretboard';
 import { useRiffPlayer } from './useRiffPlayer';
@@ -32,6 +37,7 @@ import {
 import type { Riff, RiffPracticeSettings } from '@/types';
 
 const SPEED_CHIPS = [50, 75, 100];
+const TAB_BAR_CHOICES = [1, 2, 3, 4, 6, 8];
 
 export function RiffPractice({ riff: original, header }: { riff: Riff; header: ReactNode }) {
   // Key: move the whole shape along the neck to another key (this session
@@ -126,6 +132,7 @@ export function RiffPractice({ riff: original, header }: { riff: Riff; header: R
       : null;
 
   const view = player.view;
+  const expanded = !!prefs.tabExpanded;
   const beat = playing ? player.pulse?.beat ?? null : null;
   const barLabel = (b: number) => `Bar ${b + 1}`;
   const rangeText = from === to ? `bar ${from + 1}` : `bars ${from + 1}–${to + 1}`;
@@ -198,12 +205,43 @@ export function RiffPractice({ riff: original, header }: { riff: Riff; header: R
         {playButton('h-9 w-9 shrink-0 p-0', true)}
       </div>
 
-      <div className="card p-2">
+      <div className="card space-y-1 p-2">
+        <div className="flex items-center justify-end gap-2 text-xs text-ink-500 dark:text-ink-400">
+          <label className="flex items-center gap-1.5">
+            {expanded ? 'Bars per row' : 'Bars in view'}
+            <select
+              className="input h-7 w-auto py-0 text-xs"
+              value={prefs.tabBars ?? 0}
+              onChange={(e) => save({ tabBars: Number(e.target.value) || undefined })}
+            >
+              <option value={0}>Auto</option>
+              {TAB_BAR_CHOICES.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className={['btn-ghost h-7 gap-1 px-2 text-xs', expanded ? 'text-accent' : ''].join(' ')}
+            onClick={() => save({ tabExpanded: !expanded || undefined })}
+            aria-pressed={expanded}
+            title={expanded ? 'Back to one line that scrolls sideways' : 'Show the tab as rows, read top to bottom'}
+          >
+            {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            {expanded ? 'Collapse' : 'Expand'}
+          </button>
+        </div>
         <TabView
           riff={riff}
           currentStep={view?.phase === 'play' ? view.step : null}
           lit={player.lit}
+          cueStep={view && view.phase !== 'play' ? view.cueStep : null}
+          upcoming={player.upcoming}
           region={region}
+          barsPerLine={prefs.tabBars ?? 0}
+          wrap={expanded}
           follow
           preferFlats={fb.preferFlats}
         />
@@ -214,6 +252,7 @@ export function RiffPractice({ riff: original, header }: { riff: Riff; header: R
         frets={frets}
         activePositions={player.positions}
         usedPositions={used}
+        cuePositions={player.upcomingPositions}
         showNames={prefs.showNames !== false}
       />
 

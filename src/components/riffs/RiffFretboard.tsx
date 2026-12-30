@@ -16,6 +16,7 @@ export function RiffFretboard({
   frets,
   activePositions,
   usedPositions,
+  cuePositions,
   showNames,
   onPick,
 }: {
@@ -26,6 +27,8 @@ export function RiffFretboard({
   activePositions?: ReadonlySet<string>;
   /** Every position the riff plays, shaded (the rest of the neck fades). */
   usedPositions?: ReadonlySet<string>;
+  /** Positions to get ready for (count-in / rest bar): they blink. */
+  cuePositions?: ReadonlySet<string>;
   /** A tap on a position (the editor enters it as a note). */
   onPick?: (string: number, fret: number) => void;
 }) {
@@ -47,6 +50,7 @@ export function RiffFretboard({
       picking={false}
       activePositions={activePositions}
       usedPositions={usedPositions}
+      cuePositions={cuePositions}
       onPress={(pointerId, midi, string, fret) => {
         (synth.current ??= new FretboardSynth()).noteOn(pointerId, midi);
         onPick?.(string, fret);

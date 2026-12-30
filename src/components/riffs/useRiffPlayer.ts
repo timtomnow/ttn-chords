@@ -32,6 +32,12 @@ export type RiffPlayerView = {
   lit: string[];
   /** Exact positions sounding now, `${string}:${fret}`, for the fretboard. */
   positions: string[];
+  /** Count-in / rest bar: the step playing (re)starts on, and the notes to
+   *  play first — so the tab can scroll back there and show them early. */
+  cueStep: number;
+  upcoming: string[];
+  /** The same first notes as fretboard positions (dead notes left out). */
+  upcomingPositions: string[];
 };
 
 const same = (a: RiffPlayerView | null, b: RiffPlayerView | null) =>
@@ -42,6 +48,7 @@ const same = (a: RiffPlayerView | null, b: RiffPlayerView | null) =>
     a.countdown === b.countdown &&
     a.pass === b.pass &&
     a.step === b.step &&
+    a.cueStep === b.cueStep &&
     a.lit.join() === b.lit.join());
 
 export type RiffPlayerOptions = {
@@ -92,6 +99,12 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
     const { plan, sounds } = frozen;
     const steps = riffSteps(frozen.riff);
     const synth = new FretboardSynth(ctx);
+    // What to get ready for before the first beat (and each rest bar).
+    const cueStep = stepIndexIn(steps, plan.start);
+    const firstAt = sounds.length ? sounds[0].start : null;
+    const first = firstAt === null ? [] : sounds.filter((s) => Math.abs(s.start - firstAt) < 1e-6);
+    const upcoming = [...new Set(first.map((s) => s.noteId))];
+    const upcomingPositions = [...new Set(first.filter((s) => !s.dead).map((s) => `${s.string}:${s.fret}`))];
     let pass = 0;
     let idx = 0;
 
@@ -129,9 +142,9 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
       }
       let next: RiffPlayerView;
       if (st.phase === 'countIn') {
-        next = { phase: 'countIn', countdown: st.countdown, pass: 0, step: -1, lit: [], positions: [] };
+        next = { phase: 'countIn', countdown: st.countdown, pass: 0, step: -1, lit: [], positions: [], cueStep, upcoming, upcomingPositions };
       } else if (st.phase === 'rest') {
-        next = { phase: 'rest', countdown: st.countdown, pass: st.pass, step: -1, lit: [], positions: [] };
+        next = { phase: 'rest', countdown: st.countdown, pass: st.pass, step: -1, lit: [], positions: [], cueStep, upcoming, upcomingPositions };
       } else {
         const on = soundingAt(sounds, st.beat).filter((s) => !s.dead);
         next = {
@@ -141,6 +154,9 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
           step: stepIndexIn(steps, st.beat),
           lit: on.map((s) => s.noteId),
           positions: on.map((s) => `${s.string}:${s.fret}`),
+          cueStep: -1,
+          upcoming: [],
+          upcomingPositions: [],
         };
       }
       if (!same(last, next)) {
@@ -182,6 +198,8 @@ export function useRiffPlayer(opts: RiffPlayerOptions) {
 
   const lit = useMemo(() => new Set(view?.lit ?? []), [view?.lit]);
   const positions = useMemo(() => new Set(view?.positions ?? []), [view?.positions]);
+  const upcoming = useMemo(() => new Set(view?.upcoming ?? []), [view?.upcoming]);
+  const upcomingPositions = useMemo(() => new Set(view?.upcomingPositions ?? []), [view?.upcomingPositions]);
 
-  return { playing, start, stop, view, lit, positions, pulse: metro.pulse };
+  return { playing, start, stop, view, lit, positions, upcoming, upcomingPositions, pulse: metro.pulse };
 }

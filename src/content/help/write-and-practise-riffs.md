@@ -72,9 +72,24 @@ Put the cursor on a note to see its techniques:
    other bars fade on the tab. Tap **Whole riff** to go back.
 6. When looping, turn on **Rest bar between repeats** for one bar of just the
    click before each repeat.
-7. Tap **Play**. After the count-in, the current beat lights up on the tab, and
-   each note lights up on the fretboard at the exact string and fret to play.
+7. Tap **Play**. During the count-in, the first notes to play are ringed on the
+   tab and blink on the fretboard, so you can get your hand there. Then the
+   current beat lights up on the tab, and each note lights up on the fretboard
+   at the exact string and fret to play. During a rest bar the tab goes back to
+   the start of the loop and shows the first notes again.
 8. Turn off **Play the riff** to hear only the click while you play the notes.
+
+### Change how the tab looks
+
+Above the tab:
+
+- **Bars in view** sets how many bars fit across the tab. Choose fewer to spread
+  a busy riff out, or more to fit more on screen. **Auto** spaces each bar by
+  its rhythm grid.
+- **Expand** shows the tab as rows you read from top to bottom, like a page.
+  The setting is then called **Bars per row**. While it plays, the tab
+  scrolls down to keep the row you're on at the top. Tap **Collapse** to go
+  back to one line.
 
 The fretboard shades every fret the riff uses (just the chosen bars when you're
 practising part of it) and fades the rest. Turn off **Show note names** to hide
